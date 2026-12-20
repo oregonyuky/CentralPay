@@ -11,9 +11,9 @@ Aplicação web para centralizar contas domésticas (água, energia, aluguel, in
 | Parte | Situação |
 |---|---|
 | Frontend (Next.js) | Implementado. **Verificado**: `lint`, `typecheck`, 26 testes unitários (Vitest) e `next build` passando. |
-| Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Somente a camada de domínio foi compilada** no ambiente de geração: o acesso ao NuGet (`api.nuget.org`) estava bloqueado, então EF Core, Npgsql, Identity EF e xUnit não puderam ser baixados. |
-| Testes do backend | Escritos (unitários + integração com PostgreSQL real), **não executados**. |
-| Migrations EF Core | **Ainda não geradas** (exigem `dotnet-ef` e os pacotes). Gere com o comando da seção “Primeira execução”. |
+| Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Verificado** em 20/12/2026: `dotnet restore` e `dotnet build -c Release` (avisos como erro) passando; `packages.lock.json` commitados. |
+| Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 54/54 unitários e 24/25 de integração passando. Falha conhecida: expiração do token de recuperação em CT-01 (o Identity usa o relógio do sistema; o teste avança só o `IClock`). |
+| Migrations EF Core | `InitialCreate` gerada e commitada em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
 | E2E (Playwright) | Escrito (`frontend/tests/e2e`), não executado (depende do backend). |
 | Docker Compose / CI | Escritos, não executados aqui (sem daemon Docker no ambiente de geração). |
 
@@ -50,11 +50,10 @@ Pré-requisitos: .NET SDK 10, Node.js 22, PostgreSQL 16 e acesso ao NuGet/npm.
 createuser -s centralpay && psql -c "ALTER USER centralpay PASSWORD 'centralpay'"
 createdb -O centralpay centralpay && createdb -O centralpay centralpay_test
 
-# 2) Backend: restaurar, gerar a migration inicial (uma única vez) e compilar
+# 2) Backend: restaurar e compilar (a migration InitialCreate já está no repositório)
 cd backend
 dotnet restore
 dotnet tool restore
-dotnet ef migrations add InitialCreate --project src/CentralPay.Infrastructure --startup-project src/CentralPay.Api --output-dir Persistence/Migrations
 dotnet build
 dotnet test                                  # unitários + integração (usa CENTRALPAY_TEST_DB ou o padrão local)
 
@@ -80,7 +79,7 @@ cp .env.example .env      # ajuste as senhas locais
 docker compose up --build
 ```
 
-Serviços: frontend `http://localhost:3000`, API `http://localhost:5080`, Mailpit `http://localhost:8025`, PostgreSQL `localhost:5432`. O serviço `migrate` aplica as migrations antes da API e do worker (exige a migration gerada no passo 2 acima).
+Serviços: frontend `http://localhost:3000`, API `http://localhost:5080`, Mailpit `http://localhost:8025`, PostgreSQL `localhost:5432`. O serviço `migrate` aplica as migrations antes da API e do worker.
 
 ## Comandos de verificação
 

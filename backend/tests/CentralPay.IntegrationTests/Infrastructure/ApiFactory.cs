@@ -8,6 +8,7 @@ using CentralPay.Application.Organization;
 using CentralPay.Infrastructure.Jobs;
 using CentralPay.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -60,6 +61,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
+
+            // Em produção os jobs rodam no worker (SystemDataScope) e as requisições na API (UserDataScope).
+            // Aqui os dois convivem no mesmo host: requisição HTTP => titular autenticado; fora dela
+            // (JobRunner, Resolve<T>) => escopo de sistema, como no worker.
+            services.RemoveAll<IDataScope>();
+            services.AddScoped<IDataScope>(sp => sp.GetRequiredService<IHttpContextAccessor>().HttpContext is null
+                ? new SystemDataScope()
+                : ActivatorUtilities.CreateInstance<UserDataScope>(sp));
         });
     }
 

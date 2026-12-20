@@ -17,20 +17,24 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
 {
     private readonly IClock _clock;
     private readonly IDataProtectionProvider _protection;
+    private readonly IDataScope _scope;
 
     public AppDbContext(DbContextOptions<AppDbContext> options, IDataScope scope, IClock clock, IDataProtectionProvider protection)
         : base(options)
     {
         _clock = clock;
         _protection = protection;
-        IsSystemScope = scope.IsSystem;
-        ScopeOwnerId = scope.OwnerId;
+        _scope = scope;
     }
 
-    /// <summary>Usado pelos filtros globais (parametrizados por instância).</summary>
-    public bool IsSystemScope { get; }
+    /// <summary>
+    /// Usado pelos filtros globais (parametrizados por instância). Lido a cada consulta, e não no construtor:
+    /// o contexto da requisição pode ser criado durante a autenticação do cookie (validador de security stamp),
+    /// antes de <c>HttpContext.User</c> estar preenchido.
+    /// </summary>
+    public bool IsSystemScope => _scope.IsSystem;
 
-    public Guid ScopeOwnerId { get; }
+    public Guid ScopeOwnerId => _scope.OwnerId;
 
     public DbSet<Residence> Residences => Set<Residence>();
 
@@ -98,11 +102,11 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
         {
-            throw new UniqueConstraintException(pg.ConstraintName, ex);
+            throw new UniqueConstraintException("Violação de unicidade.", ex) { ConstraintName = pg.ConstraintName };
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } pg)
         {
-            throw new ForeignKeyException(pg.ConstraintName, ex);
+            throw new ForeignKeyException("Vínculo inválido.", ex) { ConstraintName = pg.ConstraintName };
         }
     }
 
@@ -181,7 +185,7 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
             b.Property(x => x.PixPayload).HasConversion(protectedString);
             b.Property(x => x.Notes).HasMaxLength(1000);
             b.Property(x => x.CancellationReason).HasMaxLength(500);
-            b.Property(x => x.RowVersion).IsRowVersion();
+            b.Property(x => x.RowVersion).HasColumnName("xmin").HasColumnType("xid").IsRowVersion();
             b.Ignore(x => x.IsEffective);
             b.Ignore(x => x.IsSettled);
             OwnedReference<Invoice, Residence>(b, x => new { x.ResidenceId, x.OwnerUserId }, "fk_invoices_residence_same_owner");

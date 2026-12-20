@@ -78,12 +78,6 @@ public sealed class ConcurrencyException : Exception
 /// <summary>Violação de restrição de unicidade no banco.</summary>
 public sealed class UniqueConstraintException : Exception
 {
-    public UniqueConstraintException(string? constraintName, Exception inner)
-        : base("Violação de unicidade.", inner)
-    {
-        ConstraintName = constraintName;
-    }
-
     public UniqueConstraintException() : base("Violação de unicidade.")
     {
     }
@@ -96,18 +90,13 @@ public sealed class UniqueConstraintException : Exception
     {
     }
 
-    public string? ConstraintName { get; }
+    /// <summary>Nome da restrição violada, quando informado pelo banco.</summary>
+    public string? ConstraintName { get; init; }
 }
 
 /// <summary>Violação de chave estrangeira (ex.: vínculo com recurso de outro titular).</summary>
 public sealed class ForeignKeyException : Exception
 {
-    public ForeignKeyException(string? constraintName, Exception inner)
-        : base("Vínculo inválido.", inner)
-    {
-        ConstraintName = constraintName;
-    }
-
     public ForeignKeyException() : base("Vínculo inválido.")
     {
     }
@@ -120,5 +109,6 @@ public sealed class ForeignKeyException : Exception
     {
     }
 
-    public string? ConstraintName { get; }
+    /// <summary>Nome da restrição violada, quando informado pelo banco.</summary>
+    public string? ConstraintName { get; init; }
 }
