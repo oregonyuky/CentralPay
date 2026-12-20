@@ -2,7 +2,7 @@
 
 Aplicação web para centralizar contas domésticas (água, energia, aluguel, internet, condomínio etc.): cadastro manual e importação de documentos, recorrências, dashboard mensal, calendário de vencimentos, lembretes, exportação CSV e **registro manual de pagamento informado**.
 
-> **O MVP não movimenta dinheiro.** Pagamentos são feitos fora da aplicação (banco do titular) e registrados como “Pagamento informado”, nunca como “Confirmado pelo banco”. Integrações (Gmail, OCR, DDA, Open Finance, iniciação de pagamento) são fases futuras e aparecem como indisponíveis na interface.
+> **O MVP não movimenta dinheiro.** Pagamentos são feitos fora da aplicação (banco do titular) e registrados como “Pagamento informado”, nunca como “Confirmado pelo banco”. A leitura automática de PDFs enviados manualmente (fase 2, etapa 2) já sugere vencimento, valor e código na revisão, mas nada é confirmado sem o titular. Gmail, DDA, Open Finance e iniciação de pagamento são fases futuras e aparecem como indisponíveis na interface.
 >
 > “CentralPay” é um nome provisório. Requisitos: [`ERS_CentralPay_v1.0.md`](ERS_CentralPay_v1.0.md).
 
@@ -10,12 +10,13 @@ Aplicação web para centralizar contas domésticas (água, energia, aluguel, in
 
 | Parte | Situação |
 |---|---|
-| Frontend (Next.js) | Implementado. **Verificado**: `lint`, `typecheck`, 26 testes unitários (Vitest) e `next build` passando. |
+| Frontend (Next.js) | Implementado. **Verificado** em 20/12/2026: `lint`, `typecheck`, 31 testes unitários (Vitest) e `next build` passando. |
 | Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Verificado** em 20/12/2026: `dotnet restore` e `dotnet build -c Release` (avisos como erro) passando; `packages.lock.json` commitados. |
-| Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 54/54 unitários e 24/25 de integração passando. Falha conhecida: expiração do token de recuperação em CT-01 (o Identity usa o relógio do sistema; o teste avança só o `IClock`). |
+| Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 67/67 unitários e 27/28 de integração passando. Falha conhecida: expiração do token de recuperação em CT-01 (o Identity usa o relógio do sistema; o teste avança só o `IClock`). |
 | Migrations EF Core | `InitialCreate` gerada e commitada em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
 | E2E (Playwright) | Escrito (`frontend/tests/e2e`), não executado (depende do backend). |
 | Docker Compose / CI | Escritos, não executados aqui (sem daemon Docker no ambiente de geração). |
+| Leitura automática de faturas (fase 2, etapa 2) | Implementada para PDFs com texto: job `import.extract`, sugestões na revisão com origem e confiança, botão “Ler o documento de novo”. **Verificado** com testes unitários, de integração e um upload real no navegador. OCR de imagens/PDFs escaneados está desligado por padrão e não foi testado (ver abaixo). |
 
 A matriz [`docs/traceability.md`](docs/traceability.md) registra requisito por requisito o que foi implementado e com que evidência. Nada está marcado como “Testado” sem execução real.
 
@@ -93,10 +94,25 @@ Serviços: frontend `http://localhost:3000`, API `http://localhost:5080`, Mailpi
 | Testes backend | `dotnet test` |
 | E2E | API + frontend rodando, depois `cd frontend && npx playwright test` |
 
+## Leitura automática de faturas (fase 2, etapa 2)
+
+Ao enviar um PDF em **Importações**, o worker lê o texto (PdfPig, sem serviço externo) e propõe vencimento, valor, competência, linha digitável/código de arrecadação, Pix copia e cola, nº do documento e CNPJ do emissor. O rascunho é preenchido só nos campos vazios; valores digitados pelo titular nunca são sobrescritos e nada é confirmado automaticamente. Valor e vencimento lidos do código de barras e do texto são comparados: quando batem, a confiança é “alta”; quando só uma fonte existe ou elas divergem, a tela pede “conferir”. O resumo guardado em `imports.extracted_fields` tem os códigos só mascarados; o código completo fica apenas na fatura, criptografado.
+
+Configuração (seção `Extraction` do `appsettings.json` do Worker, ou variáveis `Extraction__...`):
+
+| Chave | Padrão | Uso |
+|---|---|---|
+| `MaxPages` | 20 | Acima disso: “páginas demais”. |
+| `TimeoutSeconds` | 60 | Tempo máximo de leitura por documento. |
+| `Ocr:Enabled` | `false` | Liga OCR para imagens e PDFs sem texto. Requer `tesseract` (com o idioma `por`) e `pdftoppm` (poppler-utils) instalados no host do worker. |
+| `Ocr:TesseractPath` / `Ocr:PdftoppmPath` | `tesseract` / `pdftoppm` | Caminhos dos executáveis. |
+
+Com OCR desligado, imagens e PDFs escaneados ficam em revisão com o aviso “sem texto legível” e são preenchidos manualmente.
+
 ## Segurança e privacidade (resumo)
 
 Isolamento por titular em três camadas (consulta explícita, filtro global do EF e FKs compostas `(id, owner_user_id)` no banco); sessão por cookie HttpOnly com ticket no servidor (logout invalida); CSRF por token em cabeçalho; rate limit de login/recuperação; códigos de pagamento criptografados (Data Protection, chaves fora do banco), mascarados e revelados só por ação consciente com auditoria; uploads com validação de assinatura, tamanho e armazenamento privado; CSV com neutralização de fórmulas; logs sem dados sensíveis. Detalhes em [`docs/security.md`](docs/security.md).
 
 ## Fora do escopo do MVP
 
-Pagamento real, carteira, custódia, captura de senhas bancárias, scraping de portais, Gmail/OCR (fase 2), DDA/Open Finance (fases 3–4), compartilhamento de residência e pagamentos parciais.
+Pagamento real, carteira, custódia, captura de senhas bancárias, scraping de portais, importação por Gmail (fase 2, próximas etapas), DDA/Open Finance (fases 3–4), compartilhamento de residência e pagamentos parciais.

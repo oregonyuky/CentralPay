@@ -205,6 +205,9 @@ public sealed class Import : OwnedEntity
     /// <summary>Campos extraídos (fase 2). Nulo no MVP.</summary>
     public string? ExtractedFields { get; private set; }
 
+    /// <summary>Grava o snapshot da extração automática (fase 2), sem códigos de pagamento em claro.</summary>
+    public void RecordExtraction(string snapshotJson) => ExtractedFields = snapshotJson;
+
     public void MoveToReview(Guid documentId, Guid draftInvoiceId)
     {
         DocumentId = documentId;

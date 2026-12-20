@@ -37,9 +37,11 @@ public static class DependencyInjection
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
         services.Configure<WorkerOptions>(configuration.GetSection(WorkerOptions.Section));
+        services.Configure<ExtractionOptions>(configuration.GetSection(ExtractionOptions.Section));
         services.Configure<Application.Documents.DocumentOptions>(configuration.GetSection(Application.Documents.DocumentOptions.Section));
 
         services.AddSingleton<IDocumentStorage, LocalDocumentStorage>();
+        services.AddSingleton<Application.Documents.IDocumentTextReader, DocumentTextReader>();
         services.AddSingleton<IEmailSender>(sp =>
         {
             var mode = sp.GetRequiredService<IOptions<EmailOptions>>().Value.Mode;

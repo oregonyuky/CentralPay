@@ -1,6 +1,6 @@
 # Matriz de rastreabilidade
 
-Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento, Implementado, Testado, Bloqueado, Futuro. **“Testado” só com execução real.** Em 20/12/2026 o backend foi restaurado (NuGet), a migration `InitialCreate` gerada e `dotnet build -c Release` passou sem avisos; `dotnet test` contra PostgreSQL 16 local: **54/54 unitários e 24/25 de integração passando**. A falha restante é a verificação de token de recuperação expirado em CT-01: o `DataProtectorTokenProvider` do Identity usa o relógio do sistema, e o teste avança só o `IClock`; por isso os requisitos que dependem apenas de CT-01 continuam “Implementado”. Os 26 testes do frontend (Vitest), lint, typecheck e build do Next já haviam sido executados. E2E (Playwright), Docker Compose e CI ainda não foram executados.
+Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento, Implementado, Testado, Bloqueado, Futuro. **“Testado” só com execução real.** Em 20/12/2026 o backend foi restaurado (NuGet), a migration `InitialCreate` gerada e `dotnet build -c Release` passou sem avisos; `dotnet test` contra PostgreSQL 16 local: **67/67 unitários e 27/28 de integração passando** (inclui a etapa 2 da fase 2, leitura automática de faturas). A falha restante é a verificação de token de recuperação expirado em CT-01: o `DataProtectorTokenProvider` do Identity usa o relógio do sistema, e o teste avança só o `IClock`; por isso os requisitos que dependem apenas de CT-01 continuam “Implementado”. Os 31 testes do frontend (Vitest), lint, typecheck e build do Next passaram em 20/12/2026. E2E (Playwright), Docker Compose e CI ainda não foram executados.
 
 ## Requisitos funcionais
 
@@ -36,11 +36,11 @@ Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento,
 | RF-028 | 1 | Documentos | FileInspector · LocalDocumentStorage · /documents | CT-11 | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-029 | 1 | Importação | /imports · ImportService | CT-12 | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-030 | 1 | Documentos | DELETE /documents/{id} | Documents_attach_download_and_protect_evidence | Testado | Bloqueia remoção de comprovante de quitação ativa. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
-| RF-031 | 2 | Extração | — | CT-23 | Futuro |  |
-| RF-032 | 2 | Extração | — | CT-23 | Futuro |  |
-| RF-033 | 2 | Extração | Tela de revisão lado a lado já usada na importação manual | CT-23 | Futuro | Revisão manual existe; extração não. |
-| RF-034 | 2 | Importação | Fila com status (parcial: REVISAO/CONCLUIDO/FALHA) | CT-23 | Futuro | Reprocessamento depende da extração. |
-| RF-035 | 2 | Importação | Hash por titular já implementado no MVP | CT-12 | Futuro | PDF protegido/corrompido: tratamento completo na fase 2. |
+| RF-031 | 2 | Extração | DocumentTextReader (PdfPig) · InvoiceTextParser · job `import.extract` | CT-23 · ExtractionTests · ExtractionFlowTests | Em desenvolvimento | PDF com texto: vencimento, valor, competência, linha/código, Pix, nº do documento, CNPJ. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. OCR (tesseract/pdftoppm) implementado, desligado por padrão e **não testado**. |
+| RF-032 | 2 | Extração | InvoiceTextParser.AddReconciled · ExtractionPanel | CT-23 · ExtractionTests | Testado | Origem (texto/código/OCR), página e confiança por campo; código e texto concordando = alta, divergência ou fonte única = conferir. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
+| RF-033 | 2 | Extração | /app/importacoes/{id} · features/imports/extraction.tsx | CT-23 · extraction.test.tsx | Testado | Sugestões preenchem só campos vazios do rascunho; nada é confirmado sozinho; códigos lidos são mantidos na confirmação (só mascarados na tela). Vitest + upload real no navegador em 20/12/2026. |
+| RF-034 | 2 | Importação | POST /imports/{id}/retry · snapshot `extracted_fields` | CT-23 · ExtractionFlowTests | Em desenvolvimento | Status da leitura (PENDENTE…TEMPO_ESGOTADO) e reprocessamento idempotente. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. Fila por e-mail ainda futura. |
+| RF-035 | 2 | Importação | DocumentTextReader (protegido, corrompido, limite de páginas, tempo) | CT-12 · CT-23 · ExtractionFlowTests | Em desenvolvimento | PDF ilegível fica em revisão com motivo e não trava a fila. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. PDF protegido por senha e limite de páginas: mapeados, sem teste automatizado. |
 | RF-036 | 2 | Extração | — | — | Futuro |  |
 | RF-037 | 2 | E-mail | — | CT-22 | Futuro | Integrações exibidas como indisponíveis. |
 | RF-038 | 2 | E-mail | — | CT-22 | Futuro |  |
@@ -127,7 +127,7 @@ Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento,
 | RNF-19 | Compatibilidade | Navegadores modernos | — | Pendente | Sem teste cruzado de navegadores. |
 | RNF-20 | Seg. operacional | gitleaks, npm audit, dotnet vulnerable no CI | CT-30 | Implementado | CI não executado ainda. |
 | RNF-21 | Conf. financeira | Informado ≠ confirmado; sem pagamento real | CT-14 | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
-| RNF-22 | Qualidade | Testes de regras críticas | — | Em desenvolvimento | Backend executado em 20/12/2026: 54/54 unitários, 24/25 integração (ver CT-01). Cobertura não medida. |
+| RNF-22 | Qualidade | Testes de regras críticas | — | Em desenvolvimento | Backend executado em 20/12/2026: 67/67 unitários, 27/28 integração (ver CT-01). Cobertura não medida. |
 
 ## Próximos passos (checkpoint)
 
@@ -136,4 +136,4 @@ Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento,
 3. Resolver a verificação de token expirado em CT-01 (tornar a expiração testável com o relógio da aplicação ou ajustar o teste) e então marcar RF-001/002/004/009 e RNF-02 como “Testado”.
 4. Subir API + frontend e executar o E2E Playwright (desktop e mobile); revisão visual 360 px / desktop (CT-26).
 5. Teste de carga (CT-27) e de restauração de backup (CT-28).
-6. Somente após conclusão verificável do MVP e autorização do responsável: fase 2.
+6. Fase 2: o responsável autorizou em 20/12/2026 começar pela etapa 2 (leitura automática no upload manual), já implementada. Pendente: testar OCR num host com tesseract, testes para PDF protegido e limite de páginas, e as etapas de Gmail.

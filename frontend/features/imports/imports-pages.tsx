@@ -11,6 +11,7 @@ import { formatBytes, formatDate, formatDateTime, formatMoney, formatMonth } fro
 import { invoiceRelatedKeys, useImportDetail, useImports, useResidences } from "@/lib/queries";
 import type { ImportItem, ImportStatus, InvoiceDetail } from "@/lib/types";
 import { DuplicateModal, duplicateCandidates } from "../invoices/duplicates";
+import { ExtractionPanel } from "./extraction";
 import { InvoiceForm, emptyInvoiceValues, toPayload, valuesFromInvoice, type InvoiceFormValues } from "../invoices/invoice-form";
 
 const statusLabels: Record<ImportStatus, string> = {
@@ -89,7 +90,7 @@ export function ImportsPage() {
               }}
             />
           </label>
-          <p className="text-xs text-muted">Extração automática (OCR) e importação por e-mail estão previstas para a fase 2.</p>
+          <p className="text-xs text-muted">Vencimento, valor e código de pagamento são lidos do documento e sugeridos na revisão. Importação por e-mail está prevista para uma próxima etapa.</p>
         </div>
       </Card>
 
@@ -188,6 +189,8 @@ export function ImportReviewPage({ id }: { id: string }) {
   const [duplicates, setDuplicates] = useState<ReturnType<typeof duplicateCandidates>>(null);
   const [lastValues, setLastValues] = useState<InvoiceFormValues | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  // "Preencher manualmente" enquanto a leitura automática não termina.
+  const [manual, setManual] = useState(false);
 
   async function confirm(values: InvoiceFormValues, acknowledgeDuplicates: boolean) {
     setSaving(true);
@@ -221,6 +224,15 @@ export function ImportReviewPage({ id }: { id: string }) {
     onError: (e) => toast(errorText(e), "danger"),
   });
 
+  const retry = useMutation({
+    mutationFn: () => api(`/imports/${id}/retry`, { method: "POST" }),
+    onSuccess: () => {
+      setManual(false);
+      qc.invalidateQueries({ queryKey: ["import", id] });
+    },
+    onError: (e) => toast(errorText(e), "danger"),
+  });
+
   if (detail.isPending || residences.isPending) return <Loading />;
   if (detail.isError) return <ErrorMessage error={detail.error} onRetry={() => detail.refetch()} />;
   const d = detail.data;
@@ -229,6 +241,12 @@ export function ImportReviewPage({ id }: { id: string }) {
   const defaults = draft
     ? { ...valuesFromInvoice(draft), residenceId: draft.residenceId ?? (residenceId || residences.data?.find((r) => r.isDefault)?.id || ""), competence: draft.competence ?? month }
     : emptyInvoiceValues({ competence: month });
+  const extraction = d.import.extraction;
+  const extracting = extraction?.status === "PENDENTE";
+  const showForm = !extracting || manual;
+  // Remonta o formulário quando a leitura termina, para que ele parta do rascunho já preenchido.
+  // No modo manual a chave fica fixa: o que a pessoa digitou não é substituído sem ela pedir.
+  const formKey = manual ? "manual" : (extraction?.completedAt ?? "sem-leitura");
 
   return (
     <div className="flex flex-col gap-5">
@@ -257,7 +275,27 @@ export function ImportReviewPage({ id }: { id: string }) {
           <Card>
             <h2 className="mb-1 text-lg font-semibold">Dados da conta</h2>
             <p className="mb-4 text-sm text-muted">Confira valor, beneficiário e vencimento no documento. Nada é confirmado automaticamente.</p>
-            {d.forecasts.length > 0 && (
+            <div className="mb-5 flex flex-col gap-3">
+              <ExtractionPanel extraction={extraction} onRetry={() => retry.mutate()} retrying={retry.isPending} />
+              {extracting && !manual && (
+                <div>
+                  <Button variant="secondary" onClick={() => setManual(true)}>
+                    Preencher manualmente
+                  </Button>
+                </div>
+              )}
+              {manual && !extracting && extraction?.status === "CONCLUIDA" && extraction.fields.length > 0 && (
+                <Alert tone="info">
+                  <p>A leitura terminou depois que você começou a preencher.</p>
+                  <div className="mt-2">
+                    <Button variant="secondary" onClick={() => setManual(false)}>
+                      Usar as sugestões (substitui o que foi digitado)
+                    </Button>
+                  </div>
+                </Alert>
+              )}
+            </div>
+            {showForm && d.forecasts.length > 0 && (
               <div className="mb-5">
                 <SelectField
                   label="Corresponde a uma previsão?"
@@ -273,16 +311,25 @@ export function ImportReviewPage({ id }: { id: string }) {
                 />
               </div>
             )}
-            <InvoiceForm id="import-form" initial={defaults} error={error} onSubmit={(v) => confirm(v, false)}>
-              <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-between">
-                <Button variant="ghost" onClick={() => setDiscarding(true)}>
-                  Descartar importação
-                </Button>
-                <Button type="submit" loading={saving}>
-                  Confirmar conta
-                </Button>
-              </div>
-            </InvoiceForm>
+            {showForm && (
+              <InvoiceForm
+                key={formKey}
+                id="import-form"
+                initial={defaults}
+                error={error}
+                existingCodes={draft ? { paymentLine: draft.paymentLineMasked, pix: draft.pixPayloadMasked } : undefined}
+                onSubmit={(v) => confirm(v, false)}
+              >
+                <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-between">
+                  <Button variant="ghost" onClick={() => setDiscarding(true)}>
+                    Descartar importação
+                  </Button>
+                  <Button type="submit" loading={saving}>
+                    Confirmar conta
+                  </Button>
+                </div>
+              </InvoiceForm>
+            )}
           </Card>
         )}
       </div>

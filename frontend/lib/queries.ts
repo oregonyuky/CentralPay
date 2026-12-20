@@ -98,7 +98,12 @@ export function useImports(params: Record<string, string | number | undefined>) 
 }
 
 export function useImportDetail(id: string) {
-  return useQuery({ queryKey: keys.importDetail(id), queryFn: () => api<ImportDetail>(`/imports/${id}`) });
+  return useQuery({
+    queryKey: keys.importDetail(id),
+    queryFn: () => api<ImportDetail>(`/imports/${id}`),
+    // Enquanto a leitura automática não termina, consulta de novo a cada 2 s.
+    refetchInterval: (q) => (q.state.data?.import.extraction?.status === "PENDENTE" ? 2000 : false),
+  });
 }
 
 export function useNotifications(params: Record<string, string | number | boolean | undefined>) {

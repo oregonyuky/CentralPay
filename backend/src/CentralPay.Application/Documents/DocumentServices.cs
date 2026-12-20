@@ -205,7 +205,8 @@ public sealed record ImportDto(
     string? InvoiceDescription,
     DocumentDto? Document,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    ExtractionSnapshot? Extraction = null);
 
 public sealed record ImportDetailDto(ImportDto Import, InvoiceDetailDto? Draft, IReadOnlyList<ForecastOptionDto> Forecasts);
 
@@ -225,9 +226,27 @@ public sealed record ConfirmImportRequest(
     string? PixPayload,
     string? Notes,
     Guid? ForecastInvoiceId,
-    bool AcknowledgeDuplicates)
+    bool AcknowledgeDuplicates,
+    bool ClearPaymentLine = false,
+    bool ClearPixPayload = false)
 {
-    public InvoiceInput ToInput() => new(ResidenceId, SupplierId, CategoryId, Description, Competence, IssueDate, DueDate, Amount, ExternalDocumentNumber, PaymentLine, PixPayload, Notes);
+    /// <summary>
+    /// O rascunho pode já ter códigos (lidos do documento), que a API só devolve mascarados.
+    /// Campo vazio mantém o código do rascunho, a menos que ClearPaymentLine/ClearPixPayload seja verdadeiro.
+    /// </summary>
+    public InvoiceInput ToInput(string? draftPaymentLine, string? draftPix) => new(
+        ResidenceId,
+        SupplierId,
+        CategoryId,
+        Description,
+        Competence,
+        IssueDate,
+        DueDate,
+        Amount,
+        ExternalDocumentNumber,
+        string.IsNullOrWhiteSpace(PaymentLine) ? (ClearPaymentLine ? null : draftPaymentLine) : PaymentLine,
+        string.IsNullOrWhiteSpace(PixPayload) ? (ClearPixPayload ? null : draftPix) : PixPayload,
+        Notes);
 }
 
 /// <summary>
@@ -240,7 +259,8 @@ public sealed class ImportService(
     IDocumentStorage storage,
     IOptions<DocumentOptions> options,
     InvoiceService invoices,
-    LinkGuard links)
+    LinkGuard links,
+    IJobQueue jobs)
 {
     public async Task<PagedResult<ImportDto>> ListAsync(string? status, int? page, int? pageSize, CancellationToken ct)
     {
@@ -307,6 +327,7 @@ public sealed class ImportService(
         try
         {
             var import = new Import(user.UserId, ImportSource.UPLOAD_MANUAL, "upload", validated.Sha256);
+            import.RecordExtraction(ExtractionSnapshot.Pending().Serialize());
             var document = new Document(user.UserId, validated.SafeName, key, validated.MimeType, validated.Bytes.LongLength, validated.Sha256, DocumentPurpose.INVOICE);
             var draft = Invoice.CreateDraft(
                 user.UserId,
@@ -323,6 +344,7 @@ public sealed class ImportService(
             db.InvoiceEvents.Add(Audit.Event(draft, user, EventTypes.Created, clock.UtcNow, new { source = "IMPORTACAO", importId = import.Id }));
             db.InvoiceEvents.Add(Audit.Event(draft, user, EventTypes.DocumentAttached, clock.UtcNow, new { documentId = document.Id, purpose = "INVOICE" }));
             await db.SaveChangesAsync(ct);
+            await EnqueueExtractionAsync(import, ct);
             return (await MapAsync([import], ct))[0];
         }
         catch
@@ -349,7 +371,7 @@ public sealed class ImportService(
             ?? throw new NotFoundException("Rascunho da importação não encontrado.");
 
         var errors = new ValidationCollector();
-        var fields = InvoiceService.ParseInput(request.ToInput(), errors);
+        var fields = InvoiceService.ParseInput(request.ToInput(draft.PaymentLine, draft.PixPayload), errors);
 
         Invoice target = draft;
         if (request.ForecastInvoiceId is { } forecastId)
@@ -391,6 +413,32 @@ public sealed class ImportService(
         import.Complete(target.Id);
         await db.SaveChangesAsync(ct);
         return await invoices.GetAsync(target.Id, ct);
+    }
+
+    /// <summary>
+    /// Reprocessa a leitura automática (RF-034). Idempotente: o job só preenche campos ainda vazios do rascunho.
+    /// </summary>
+    public async Task<ImportDto> RetryExtractionAsync(Guid id, CancellationToken ct)
+    {
+        var import = await db.Imports.FirstOrDefaultAsync(i => i.Id == id && i.OwnerUserId == user.UserId, ct)
+            ?? throw new NotFoundException("Importação não encontrada.");
+        if (import.Status != ImportStatus.REVISAO)
+        {
+            throw new ConflictException("IMPORTACAO_NAO_REVISAVEL", "Somente importações em revisão podem ser reprocessadas.");
+        }
+
+        import.RecordExtraction(ExtractionSnapshot.Pending().Serialize());
+        await db.SaveChangesAsync(ct);
+        await EnqueueExtractionAsync(import, ct);
+        return (await MapAsync([import], ct))[0];
+    }
+
+    private Task EnqueueExtractionAsync(Import import, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        // Uma chave por pedido: cada reprocessamento é um job novo; o efeito é idempotente no processador.
+        var key = $"import-extract:{import.Id}:{Guid.CreateVersion7()}";
+        return jobs.EnqueueAsync(Jobs.ExtractImport, new { importId = import.Id, ownerUserId = import.OwnerUserId }, key, now, ct);
     }
 
     /// <summary>Descarta uma importação em revisão: remove o rascunho e o arquivo.</summary>
@@ -452,7 +500,7 @@ public sealed class ImportService(
         {
             var inv = i.InvoiceId is { } iid && invoiceInfo.TryGetValue(iid, out var x) ? x : null;
             var doc = i.DocumentId is { } did && docs.TryGetValue(did, out var d) ? InvoiceService.MapDocument(d) : null;
-            return new ImportDto(i.Id, i.Source, i.Status, i.ErrorCode, inv?.Id, inv?.State, inv?.Description, doc, i.CreatedAt, i.UpdatedAt);
+            return new ImportDto(i.Id, i.Source, i.Status, i.ErrorCode, inv?.Id, inv?.State, inv?.Description, doc, i.CreatedAt, i.UpdatedAt, ExtractionSnapshot.TryParse(i.ExtractedFields));
         }).ToList();
     }
 }

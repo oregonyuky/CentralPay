@@ -223,6 +223,26 @@ export interface ImportItem {
   document: DocumentInfo | null;
   createdAt: string;
   updatedAt: string;
+  /** Leitura automática do documento (fase 2). Ausente em importações antigas. */
+  extraction?: ExtractionSnapshot | null;
+}
+
+export type ExtractionStatus = "PENDENTE" | "CONCLUIDA" | "SEM_TEXTO" | "PROTEGIDO" | "ILEGIVEL" | "LIMITE_PAGINAS" | "TEMPO_ESGOTADO" | "INDISPONIVEL";
+
+export interface ExtractedField {
+  name: "dueDate" | "amount" | "competence" | "paymentLine" | "pixPayload" | "externalDocumentNumber" | "issuerCnpj" | (string & {});
+  /** Valor canônico; códigos de pagamento vêm sempre mascarados. */
+  value: string;
+  source: "TEXTO" | "CODIGO" | "OCR";
+  confidence: "ALTA" | "MEDIA";
+  page: number | null;
+}
+
+export interface ExtractionSnapshot {
+  status: ExtractionStatus;
+  usedOcr: boolean;
+  fields: ExtractedField[];
+  completedAt: string | null;
 }
 
 export interface ForecastOption {

@@ -34,13 +34,15 @@ public static class DependencyInjection
         services.AddScoped<AlertGenerator>();
         services.AddScoped<PrivacyService>();
         services.AddScoped<PrivacyProcessor>();
+        services.AddScoped<IInvoiceExtractor, InvoiceExtractor>();
+        services.AddScoped<ImportExtractionProcessor>();
         services.AddScoped<JobDispatcher>();
         return services;
     }
 }
 
 /// <summary>Despacha jobs persistentes para os casos de uso correspondentes.</summary>
-public sealed class JobDispatcher(RecurrenceGenerator recurrences, AlertGenerator alerts, PrivacyProcessor privacy)
+public sealed class JobDispatcher(RecurrenceGenerator recurrences, AlertGenerator alerts, PrivacyProcessor privacy, ImportExtractionProcessor extraction)
 {
     public async Task RunAsync(Job job, CancellationToken ct)
     {
@@ -57,6 +59,15 @@ public sealed class JobDispatcher(RecurrenceGenerator recurrences, AlertGenerato
                 {
                     var id = doc.RootElement.GetProperty("requestId").GetGuid();
                     await privacy.ProcessAsync(id, ct);
+                }
+
+                break;
+            case Jobs.ExtractImport:
+                using (var doc = JsonDocument.Parse(job.Payload))
+                {
+                    var importId = doc.RootElement.GetProperty("importId").GetGuid();
+                    var ownerUserId = doc.RootElement.GetProperty("ownerUserId").GetGuid();
+                    await extraction.ProcessAsync(importId, ownerUserId, ct);
                 }
 
                 break;

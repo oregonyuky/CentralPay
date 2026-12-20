@@ -92,6 +92,7 @@ public static class EventTypes
     public const string ImportLinked = "IMPORTACAO_ASSOCIADA";
     public const string DuplicateAcknowledged = "DUPLICIDADE_RECONHECIDA";
     public const string DuplicatedAsDraft = "DUPLICADA_COMO_RASCUNHO";
+    public const string FieldsExtracted = "CAMPOS_EXTRAIDOS";
 }
 
 public static class Jobs
@@ -100,6 +101,7 @@ public static class Jobs
     public const string GenerateAlerts = "alerts.generate";
     public const string ProcessPrivacyRequest = "privacy.process";
     public const string Cleanup = "maintenance.cleanup";
+    public const string ExtractImport = "import.extract";
 }
 
 public static class EnumParsing

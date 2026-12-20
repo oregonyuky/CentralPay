@@ -176,6 +176,11 @@
           "Npgsql": "10.0.4"
         }
       },
+      "PdfPig": {
+        "type": "Transitive",
+        "resolved": "0.1.16",
+        "contentHash": "qQcbsNMYVY+K5ELptax2S8thNMk0+rSQq3H/KdYj3LLcko8yTCz8y5KIvsKxIyAuTN0ZYNnfsZkM+0EvxTwHVA=="
+      },
       "System.CodeDom": {
         "type": "Transitive",
         "resolved": "6.0.0",
@@ -244,7 +249,8 @@
         "dependencies": {
           "CentralPay.Application": "[1.0.0, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.*, )",
-          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.*, )"
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.*, )",
+          "PdfPig": "[0.1.16, )"
         }
       }
     }

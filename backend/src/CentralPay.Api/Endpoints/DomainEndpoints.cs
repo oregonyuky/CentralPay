@@ -156,6 +156,8 @@ public static class DomainEndpoints
         imports.MapGet("/{id:guid}", (Guid id, ImportService s, CancellationToken ct) => s.GetAsync(id, ct));
         imports.MapPost("/{id:guid}/confirm", (Guid id, ConfirmImportRequest r, ImportService s, CancellationToken ct) => s.ConfirmAsync(id, r, ct))
             .AddEndpointFilter<IdempotencyFilter>();
+        imports.MapPost("/{id:guid}/retry", async (Guid id, ImportService s, CancellationToken ct) =>
+            TypedResults.Accepted($"/api/v1/imports/{id}", await s.RetryExtractionAsync(id, ct)));
         imports.MapPost("/{id:guid}/discard", async (Guid id, ImportService s, CancellationToken ct) =>
         {
             await s.DiscardAsync(id, ct);
