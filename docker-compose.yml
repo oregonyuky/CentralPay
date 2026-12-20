@@ -1,0 +1,91 @@
+# Ambiente local reproduzível (RNF-18). Uso: docker compose up --build
+# Frontend: http://localhost:3000 · API: http://localhost:5080 · Mailpit: http://localhost:8025
+name: centralpay
+
+x-backend-env: &backend-env
+  ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+  ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-centralpay};Username=${POSTGRES_USER:-centralpay};Password=${POSTGRES_PASSWORD:-centralpay}
+  DataProtection__KeysPath: /data/keys
+  Storage__RootPath: /data/documents
+  Email__Mode: Smtp
+  Email__SmtpHost: mailpit
+  Email__SmtpPort: "1025"
+  Email__PublicBaseUrl: ${PUBLIC_BASE_URL:-http://localhost:3000}
+  Auth__SecureCookies: ${AUTH_SECURE_COOKIES:-false}
+  Database__MigrateOnStartup: "false"
+  ReverseProxy__TrustPrivateNetworks: "true"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-centralpay}
+      POSTGRES_USER: ${POSTGRES_USER:-centralpay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-centralpay}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-centralpay}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+
+  migrate:
+    build:
+      context: ./backend
+      args:
+        PROJECT: CentralPay.Api
+    command: ["migrate"]
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ./backend
+      args:
+        PROJECT: CentralPay.Api
+    environment: *backend-env
+    ports:
+      - "5080:8080"
+    volumes:
+      - appdata:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build:
+      context: ./backend
+      args:
+        PROJECT: CentralPay.Worker
+    environment: *backend-env
+    volumes:
+      - appdata:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_INTERNAL_URL: http://api:8080
+    environment:
+      API_INTERNAL_URL: http://api:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  appdata:

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <ItemGroup>
+    <ProjectReference Include="..\CentralPay.Infrastructure\CentralPay.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,3 @@
+# ADR-0007 — Contrato de edição de fatura
+
+**Decisão.** `POST /invoices` sempre cria RASCUNHO; a confirmação é um endpoint próprio. `PATCH /invoices/{id}` recebe o conjunto completo de campos editáveis (o frontend envia o formulário inteiro) e exige `rowVersion` (`xmin`) ou `If-Match`; conflito → 409. Como os códigos não são devolvidos em claro, campos de código vazios **mantêm** o valor atual e `clearPaymentLine`/`clearPixPayload` removem explicitamente. Alterar o valor de fatura ABERTA exige `reason` (RN-10) e o evento guarda valor anterior e novo. Faturas quitadas só aceitam alteração de descrição e observações (RF-019).

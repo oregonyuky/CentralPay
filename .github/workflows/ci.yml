@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: centralpay_test
+          POSTGRES_USER: centralpay
+          POSTGRES_PASSWORD: centralpay
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U centralpay" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      CENTRALPAY_TEST_DB: Host=localhost;Port=5432;Database=centralpay_test;Username=centralpay;Password=centralpay
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      - name: Restore
+        run: dotnet restore
+      - name: Build (warnings como erro)
+        run: dotnet build --no-restore -c Release
+      - name: Verificar migrations pendentes
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project src/CentralPay.Infrastructure --startup-project src/CentralPay.Api --no-build --configuration Release
+      - name: Testes unitários
+        run: dotnet test tests/CentralPay.UnitTests --no-build -c Release --logger "trx;LogFileName=unit.trx" --collect "XPlat Code Coverage"
+      - name: Testes de integração (PostgreSQL real)
+        run: dotnet test tests/CentralPay.IntegrationTests --no-build -c Release --logger "trx;LogFileName=integration.trx"
+      - name: Pacotes vulneráveis
+        run: dotnet list package --vulnerable --include-transitive 2>&1 | tee vuln.txt && ! grep -qiE "critical|high" vuln.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-results
+          path: backend/tests/**/TestResults/**
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Auditoria de dependências
+        run: npm audit --audit-level=high --omit=dev
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: centralpay
+          POSTGRES_USER: centralpay
+          POSTGRES_PASSWORD: centralpay
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U centralpay" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=localhost;Port=5432;Database=centralpay;Username=centralpay;Password=centralpay
+      ASPNETCORE_URLS: http://localhost:5080
+      API_INTERNAL_URL: http://localhost:5080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Migrations e API
+        working-directory: backend
+        run: |
+          dotnet run --project src/CentralPay.Api -- migrate
+          nohup dotnet run --no-build --project src/CentralPay.Api > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://localhost:5080/health/ready && break; sleep 2; done
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          nohup npm start > web.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 2; done
+      - name: Playwright
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report
+            backend/api.log
+            frontend/web.log
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

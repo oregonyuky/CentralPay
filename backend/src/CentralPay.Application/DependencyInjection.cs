@@ -1,0 +1,70 @@
+using System.Text.Json;
+using CentralPay.Application.Common;
+using CentralPay.Application.Dashboard;
+using CentralPay.Application.Documents;
+using CentralPay.Application.Invoices;
+using CentralPay.Application.Notifications;
+using CentralPay.Application.Organization;
+using CentralPay.Application.Privacy;
+using CentralPay.Application.Recurrences;
+using CentralPay.Application.Reports;
+using CentralPay.Domain.Entities;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CentralPay.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddOptions<DocumentOptions>();
+        services.AddScoped<LinkGuard>();
+        services.AddScoped<ResidenceService>();
+        services.AddScoped<CategoryService>();
+        services.AddScoped<SupplierService>();
+        services.AddScoped<InvoiceService>();
+        services.AddScoped<PaymentService>();
+        services.AddScoped<RecurrenceService>();
+        services.AddScoped<RecurrenceGenerator>();
+        services.AddScoped<DocumentService>();
+        services.AddScoped<ImportService>();
+        services.AddScoped<DashboardService>();
+        services.AddScoped<CsvExportService>();
+        services.AddScoped<NotificationService>();
+        services.AddScoped<AlertGenerator>();
+        services.AddScoped<PrivacyService>();
+        services.AddScoped<PrivacyProcessor>();
+        services.AddScoped<JobDispatcher>();
+        return services;
+    }
+}
+
+/// <summary>Despacha jobs persistentes para os casos de uso correspondentes.</summary>
+public sealed class JobDispatcher(RecurrenceGenerator recurrences, AlertGenerator alerts, PrivacyProcessor privacy)
+{
+    public async Task RunAsync(Job job, CancellationToken ct)
+    {
+        switch (job.Type)
+        {
+            case Jobs.GenerateRecurrences:
+                await recurrences.RunAsync(ct);
+                break;
+            case Jobs.GenerateAlerts:
+                await alerts.RunAsync(ct);
+                break;
+            case Jobs.ProcessPrivacyRequest:
+                using (var doc = JsonDocument.Parse(job.Payload))
+                {
+                    var id = doc.RootElement.GetProperty("requestId").GetGuid();
+                    await privacy.ProcessAsync(id, ct);
+                }
+
+                break;
+            case Jobs.Cleanup:
+                await privacy.CleanupAsync(ct);
+                break;
+            default:
+                throw new InvalidOperationException($"Tipo de job desconhecido: {job.Type}");
+        }
+    }
+}
