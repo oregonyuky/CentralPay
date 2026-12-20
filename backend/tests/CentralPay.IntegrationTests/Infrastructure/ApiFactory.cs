@@ -7,6 +7,7 @@ using CentralPay.Application.Abstractions;
 using CentralPay.Application.Organization;
 using CentralPay.Infrastructure.Jobs;
 using CentralPay.Infrastructure.Persistence;
+using CentralPay.Infrastructure.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -38,6 +39,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string MailDir => Path.Combine(DataDir, "mail");
 
+    /// <summary>Caixa de e-mail falsa (CT-22): nada sai para o Google nos testes.</summary>
+    public FakeEmailConnector Gmail { get; } = new();
+
     public ApiFactory()
     {
         // Variáveis de ambiente são lidas já em WebApplication.CreateBuilder (antes do ConfigureWebHost).
@@ -52,6 +56,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("RateLimit__AuthPerMinute", "100000");
         Environment.SetEnvironmentVariable("RateLimit__GlobalPerMinute", "100000");
         Environment.SetEnvironmentVariable("Documents__MaxBytes", "1048576");
+        Environment.SetEnvironmentVariable("Gmail__Mode", "Fake");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -61,6 +66,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
+            services.RemoveAll<FakeEmailConnector>();
+            services.AddSingleton(Gmail);
 
             // Em produção os jobs rodam no worker (SystemDataScope) e as requisições na API (UserDataScope).
             // Aqui os dois convivem no mesmo host: requisição HTTP => titular autenticado; fora dela

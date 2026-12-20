@@ -206,7 +206,31 @@ public sealed record ImportDto(
     DocumentDto? Document,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    ExtractionSnapshot? Extraction = null);
+    ExtractionSnapshot? Extraction = null,
+    string? Sender = null,
+    DateTimeOffset? ReceivedAt = null);
+
+/// <summary>Monta o trio importação + documento + rascunho usado pelo upload manual e pelo Gmail.</summary>
+public static class ImportDrafts
+{
+    public static (Document Document, Invoice Draft) Prepare(Import import, ValidatedFile file, string storageKey, InvoiceFields fields)
+    {
+        import.RecordExtraction(ExtractionSnapshot.Pending().Serialize());
+        var document = new Document(import.OwnerUserId, file.SafeName, storageKey, file.MimeType, file.Bytes.LongLength, file.Sha256, DocumentPurpose.INVOICE);
+        var draft = Invoice.CreateDraft(import.OwnerUserId, fields, InvoiceSource.IMPORTACAO);
+        document.AttachToImport(import.Id);
+        document.AttachToInvoice(draft.Id);
+        import.MoveToReview(document.Id, draft.Id);
+        return (document, draft);
+    }
+
+    public static InvoiceFields FieldsFor(string description, Guid? supplierId = null, Guid? categoryId = null) =>
+        new(null, supplierId, categoryId, description, null, null, null, null, null, null, null, null);
+
+    /// <summary>Uma chave por pedido: cada leitura é um job novo; o efeito é idempotente no processador.</summary>
+    public static Task EnqueueExtractionAsync(IJobQueue jobs, Import import, DateTimeOffset now, CancellationToken ct) =>
+        jobs.EnqueueAsync(Jobs.ExtractImport, new { importId = import.Id, ownerUserId = import.OwnerUserId }, $"import-extract:{import.Id}:{Guid.CreateVersion7()}", now, ct);
+}
 
 public sealed record ImportDetailDto(ImportDto Import, InvoiceDetailDto? Draft, IReadOnlyList<ForecastOptionDto> Forecasts);
 
@@ -327,16 +351,7 @@ public sealed class ImportService(
         try
         {
             var import = new Import(user.UserId, ImportSource.UPLOAD_MANUAL, "upload", validated.Sha256);
-            import.RecordExtraction(ExtractionSnapshot.Pending().Serialize());
-            var document = new Document(user.UserId, validated.SafeName, key, validated.MimeType, validated.Bytes.LongLength, validated.Sha256, DocumentPurpose.INVOICE);
-            var draft = Invoice.CreateDraft(
-                user.UserId,
-                new InvoiceFields(null, null, null, Path.GetFileNameWithoutExtension(validated.SafeName), null, null, null, null, null, null, null, null),
-                InvoiceSource.IMPORTACAO);
-
-            document.AttachToImport(import.Id);
-            document.AttachToInvoice(draft.Id);
-            import.MoveToReview(document.Id, draft.Id);
+            var (document, draft) = ImportDrafts.Prepare(import, validated, key, ImportDrafts.FieldsFor(Path.GetFileNameWithoutExtension(validated.SafeName)));
 
             db.Imports.Add(import);
             db.Invoices.Add(draft);
@@ -433,13 +448,7 @@ public sealed class ImportService(
         return (await MapAsync([import], ct))[0];
     }
 
-    private Task EnqueueExtractionAsync(Import import, CancellationToken ct)
-    {
-        var now = clock.UtcNow;
-        // Uma chave por pedido: cada reprocessamento é um job novo; o efeito é idempotente no processador.
-        var key = $"import-extract:{import.Id}:{Guid.CreateVersion7()}";
-        return jobs.EnqueueAsync(Jobs.ExtractImport, new { importId = import.Id, ownerUserId = import.OwnerUserId }, key, now, ct);
-    }
+    private Task EnqueueExtractionAsync(Import import, CancellationToken ct) => ImportDrafts.EnqueueExtractionAsync(jobs, import, clock.UtcNow, ct);
 
     /// <summary>Descarta uma importação em revisão: remove o rascunho e o arquivo.</summary>
     public async Task DiscardAsync(Guid id, CancellationToken ct)
@@ -500,7 +509,7 @@ public sealed class ImportService(
         {
             var inv = i.InvoiceId is { } iid && invoiceInfo.TryGetValue(iid, out var x) ? x : null;
             var doc = i.DocumentId is { } did && docs.TryGetValue(did, out var d) ? InvoiceService.MapDocument(d) : null;
-            return new ImportDto(i.Id, i.Source, i.Status, i.ErrorCode, inv?.Id, inv?.State, inv?.Description, doc, i.CreatedAt, i.UpdatedAt, ExtractionSnapshot.TryParse(i.ExtractedFields));
+            return new ImportDto(i.Id, i.Source, i.Status, i.ErrorCode, inv?.Id, inv?.State, inv?.Description, doc, i.CreatedAt, i.UpdatedAt, ExtractionSnapshot.TryParse(i.ExtractedFields), i.ExternalSender, i.ExternalReceivedAt);
         }).ToList();
     }
 }

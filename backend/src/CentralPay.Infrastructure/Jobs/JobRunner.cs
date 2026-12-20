@@ -36,6 +36,7 @@ public sealed class JobRunner(IServiceScopeFactory scopes, ILogger<JobRunner> lo
         await queue.EnqueueAsync(Application.Common.Jobs.GenerateRecurrences, new { }, $"recurrences:{hour}", now, ct);
         await queue.EnqueueAsync(Application.Common.Jobs.GenerateAlerts, new { }, $"alerts:{hour}", now, ct);
         await queue.EnqueueAsync(Application.Common.Jobs.Cleanup, new { }, $"cleanup:{day}", now, ct);
+        await queue.EnqueueAsync(Application.Common.Jobs.ScheduleEmailSync, new { }, $"email-schedule:{hour}", now, ct);
     }
 
     /// <summary>Reivindica e executa o próximo job disponível. Retorna false se não houver.</summary>

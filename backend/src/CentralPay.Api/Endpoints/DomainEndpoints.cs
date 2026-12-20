@@ -1,6 +1,7 @@
 using CentralPay.Api.Infrastructure;
 using CentralPay.Application.Dashboard;
 using CentralPay.Application.Documents;
+using CentralPay.Application.Integrations;
 using CentralPay.Application.Invoices;
 using CentralPay.Application.Notifications;
 using CentralPay.Application.Organization;
@@ -23,6 +24,7 @@ public static class DomainEndpoints
         MapDocuments(api);
         MapRecurrences(api);
         MapImports(api);
+        MapIntegrations(api);
         MapDashboard(api);
         MapNotifications(api);
         MapPrivacy(api);
@@ -163,6 +165,35 @@ public static class DomainEndpoints
             await s.DiscardAsync(id, ct);
             return TypedResults.NoContent();
         });
+    }
+
+    private static void MapIntegrations(RouteGroupBuilder api)
+    {
+        var g = api.MapGroup("/integrations").WithTags("Integrações");
+        g.MapGet(string.Empty, (IntegrationService s, CancellationToken ct) => s.ListAsync(ct)).RequireAuthorization();
+        g.MapPost("/gmail/connect", (IntegrationService s, CancellationToken ct) => s.StartGmailAsync(ct)).RequireAuthorization();
+
+        // Retorno do Google (navegação de topo): sempre redireciona para a tela, nunca responde JSON.
+        g.MapGet("/gmail/callback", async (string? state, string? code, string? error, HttpContext http, IntegrationService s, CancellationToken ct) =>
+        {
+            if (http.User.Identity?.IsAuthenticated != true)
+            {
+                return Results.Redirect("/app/integracoes?gmail=erro&motivo=SESSAO_EXPIRADA");
+            }
+
+            return Results.Redirect(await s.CompleteGmailAsync(state, code, error, ct));
+        }).AllowAnonymous();
+
+        var one = g.MapGroup("/{id:guid}").RequireAuthorization();
+        one.MapPatch(string.Empty, (Guid id, IntegrationPatchRequest r, IntegrationService s, CancellationToken ct) => s.UpdateAsync(id, r, ct));
+        one.MapPost("/rules", async (Guid id, RuleRequest r, IntegrationService s, CancellationToken ct) =>
+            TypedResults.Created($"/api/v1/integrations/{id}", await s.AddRuleAsync(id, r, ct)));
+        one.MapPatch("/rules/{ruleId:guid}", (Guid id, Guid ruleId, RuleRequest r, IntegrationService s, CancellationToken ct) => s.UpdateRuleAsync(id, ruleId, r, ct));
+        one.MapDelete("/rules/{ruleId:guid}", (Guid id, Guid ruleId, IntegrationService s, CancellationToken ct) => s.DeleteRuleAsync(id, ruleId, ct));
+        one.MapPost("/sync", async (Guid id, IntegrationService s, CancellationToken ct) =>
+            TypedResults.Accepted($"/api/v1/integrations/{id}", await s.SyncNowAsync(id, ct)));
+        one.MapPost("/disconnect", (Guid id, DisconnectRequest? r, IntegrationService s, CancellationToken ct) =>
+            s.DisconnectAsync(id, r ?? new DisconnectRequest(false), ct));
     }
 
     private static void MapDashboard(RouteGroupBuilder api)

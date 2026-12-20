@@ -197,6 +197,11 @@ public sealed class PrivacyProcessor(
             events = await db.InvoiceEvents.AsNoTracking().Where(x => x.OwnerUserId == ownerId).OrderBy(x => x.OccurredAt).Select(x => new { x.InvoiceId, x.EventType, x.Reason, x.Metadata, x.OccurredAt }).ToListAsync(ct),
             documents = await db.Documents.AsNoTracking().Where(x => x.OwnerUserId == ownerId && x.DeletionAt == null).Select(x => new { x.Id, x.InvoiceId, x.OriginalName, x.MimeType, x.SizeBytes, Purpose = x.Purpose.ToString(), x.CreatedAt }).ToListAsync(ct),
             notifications = await db.Notifications.AsNoTracking().Where(x => x.OwnerUserId == ownerId).Select(x => new { x.Kind, x.Title, x.Message, x.ScheduledFor, x.ReadAt }).ToListAsync(ct),
+            imports = await db.Imports.AsNoTracking().Where(x => x.OwnerUserId == ownerId).OrderBy(x => x.CreatedAt).Select(x => new { x.Id, Source = x.Source.ToString(), Status = x.Status.ToString(), x.InvoiceId, x.ErrorCode, x.ExternalSender, x.ExternalReceivedAt, x.CreatedAt }).ToListAsync(ct),
+
+            // Projeção explícita: tokens e dados de autorização pendente nunca saem na exportação.
+            integrations = await db.Integrations.AsNoTracking().Where(x => x.OwnerUserId == ownerId).Select(x => new { x.Id, Type = x.Type.ToString(), Status = x.Status.ToString(), x.AccountReference, x.Scopes, x.ConsentAt, x.DisconnectedAt, x.LastSyncAt, x.SyncEnabled, x.InitialDays }).ToListAsync(ct),
+            integrationRules = await db.IntegrationRules.AsNoTracking().Where(x => x.OwnerUserId == ownerId).Select(x => new { x.Id, x.IntegrationId, x.SenderPattern, x.SubjectTerms, x.SupplierId, x.Active }).ToListAsync(ct),
         };
     }
 }

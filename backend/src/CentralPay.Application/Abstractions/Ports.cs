@@ -58,6 +58,9 @@ public interface IJobQueue
 {
     /// <summary>Enfileira de forma idempotente por <paramref name="uniqueKey"/>. Retorna false se já existia.</summary>
     Task<bool> EnqueueAsync(string type, object payload, string uniqueKey, DateTimeOffset? runAt, CancellationToken ct);
+
+    /// <summary>Remove jobs ainda pendentes do tipo cujo campo <paramref name="payloadField"/> vale <paramref name="value"/>.</summary>
+    Task<int> CancelPendingAsync(string type, string payloadField, string value, CancellationToken ct);
 }
 
 /// <summary>Remoção definitiva de conta e dados (RF-006).</summary>
@@ -96,6 +99,10 @@ public interface IAppDbContext
     DbSet<Job> Jobs { get; }
 
     DbSet<IdempotencyRecord> IdempotencyRecords { get; }
+
+    DbSet<Integration> Integrations { get; }
+
+    DbSet<IntegrationRule> IntegrationRules { get; }
 
     DatabaseFacade Database { get; }
 

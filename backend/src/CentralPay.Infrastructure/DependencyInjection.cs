@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace CentralPay.Infrastructure;
@@ -53,6 +54,24 @@ public static class DependencyInjection
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<IAccountEraser, AccountEraser>();
         services.AddSingleton<JobRunner>();
+
+        // Gmail (fase 2): conector real por HTTP; o falso só em Development e nos testes.
+        services.Configure<Application.Integrations.GmailOptions>(configuration.GetSection(Application.Integrations.GmailOptions.Section));
+        services.AddHttpClient<GmailConnector>((sp, c) =>
+            c.Timeout = TimeSpan.FromSeconds(Math.Max(5, sp.GetRequiredService<IOptions<Application.Integrations.GmailOptions>>().Value.TimeoutSeconds)));
+        services.TryAddSingleton(sp =>
+        {
+            if (!sp.GetRequiredService<IHostEnvironment>().IsDevelopment())
+            {
+                throw new InvalidOperationException("Gmail:Mode=Fake só é permitido em Development.");
+            }
+
+            return new FakeEmailConnector(seedDemoMailbox: true);
+        });
+        services.AddTransient<Application.Integrations.IEmailConnector>(sp =>
+            string.Equals(sp.GetRequiredService<IOptions<Application.Integrations.GmailOptions>>().Value.Mode, "Fake", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<FakeEmailConnector>()
+                : sp.GetRequiredService<GmailConnector>());
         return services;
     }
 }

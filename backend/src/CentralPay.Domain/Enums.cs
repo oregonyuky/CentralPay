@@ -81,6 +81,7 @@ public enum DocumentScanState
 public enum ImportSource
 {
     UPLOAD_MANUAL,
+    GMAIL,
 }
 
 public enum ImportStatus
@@ -99,6 +100,7 @@ public enum NotificationKind
     VENCE_HOJE,
     ATRASO,
     REVISAO_PENDENTE,
+    INTEGRACAO,
 }
 
 public enum JobStatus

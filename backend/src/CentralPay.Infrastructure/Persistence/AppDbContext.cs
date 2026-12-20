@@ -66,6 +66,10 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
 
     public DbSet<AuthSession> AuthSessions => Set<AuthSession>();
 
+    public DbSet<Integration> Integrations => Set<Integration>();
+
+    public DbSet<IntegrationRule> IntegrationRules => Set<IntegrationRule>();
+
     public void ResetTracking() => ChangeTracker.Clear();
 
     public void ExpectRowVersion(Invoice invoice, uint rowVersion) =>
@@ -118,6 +122,12 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
         var protectedString = new ValueConverter<string?, string?>(
             v => v == null ? null : protector.Protect(v),
             v => v == null ? null : protector.Unprotect(v));
+
+        // Tokens de e-mail têm propósito próprio: quem lê códigos de pagamento não lê tokens, e vice-versa.
+        var tokenProtector = _protection.CreateProtector("CentralPay.IntegrationTokens.v1");
+        var protectedToken = new ValueConverter<string?, string?>(
+            v => v == null ? null : tokenProtector.Protect(v),
+            v => v == null ? null : tokenProtector.Unprotect(v));
 
         builder.Entity<AppUser>(b =>
         {
@@ -263,6 +273,8 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
             b.Property(x => x.ErrorCode).HasMaxLength(64);
             b.Property(x => x.ExternalMessageId).HasMaxLength(200);
             b.Property(x => x.ExternalAttachmentId).HasMaxLength(200);
+            b.Property(x => x.ExternalSender).HasMaxLength(200);
+            OwnedReference<Import, Integration>(b, x => new { x.IntegrationId, x.OwnerUserId }, "fk_imports_integration_same_owner");
             b.Property(x => x.ExtractedFields).HasColumnType("jsonb");
             OwnedReference<Import, Invoice>(b, x => new { x.InvoiceId, x.OwnerUserId }, "fk_imports_invoice_same_owner");
             b.HasIndex(x => new { x.OwnerUserId, x.SourceScope, x.ExternalMessageId, x.ExternalAttachmentId })
@@ -270,6 +282,34 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
                 .HasFilter("external_message_id IS NOT NULL AND external_attachment_id IS NOT NULL")
                 .HasDatabaseName("ux_imports_external_identity");
             b.HasIndex(x => new { x.OwnerUserId, x.Status });
+        });
+
+        builder.Entity<Integration>(b =>
+        {
+            ConfigureOwned(b);
+            b.ToTable("integrations");
+            b.Property(x => x.Type).HasConversion<string>().HasMaxLength(16);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(24);
+            b.Property(x => x.AccountReference).HasMaxLength(120);
+            b.Property(x => x.RefreshToken).HasColumnName("encrypted_tokens").HasConversion(protectedToken).HasMaxLength(4000);
+            b.Property(x => x.Scopes).HasMaxLength(500);
+            b.Property(x => x.LastErrorCode).HasMaxLength(64);
+            b.Property(x => x.PendingStateHash).HasMaxLength(64);
+            b.Property(x => x.PendingVerifier).HasConversion(protectedToken).HasMaxLength(1000);
+            b.HasIndex(x => new { x.OwnerUserId, x.Type }).IsUnique().HasDatabaseName("ux_integrations_owner_type");
+            b.HasIndex(x => x.PendingStateHash).IsUnique().HasFilter("pending_state_hash IS NOT NULL");
+        });
+
+        builder.Entity<IntegrationRule>(b =>
+        {
+            ConfigureOwned(b);
+            b.ToTable("integration_rules");
+            b.Property(x => x.SenderPattern).HasMaxLength(200);
+            b.Property(x => x.SubjectTerms).HasMaxLength(120);
+            b.Ignore(x => x.IsDomain);
+            OwnedReference<IntegrationRule, Integration>(b, x => new { x.IntegrationId, x.OwnerUserId }, "fk_integration_rules_integration_same_owner", DeleteBehavior.Cascade);
+            OwnedReference<IntegrationRule, Supplier>(b, x => new { x.SupplierId, x.OwnerUserId }, "fk_integration_rules_supplier_same_owner");
+            b.HasIndex(x => new { x.IntegrationId, x.SenderPattern, x.SubjectTerms }).IsUnique().AreNullsDistinct(false).HasDatabaseName("ux_integration_rules_sender");
         });
 
         builder.Entity<Notification>(b =>

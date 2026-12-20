@@ -1,3 +1,4 @@
+using CentralPay.Application.Integrations;
 using System.Text.Json;
 using CentralPay.Application.Common;
 using CentralPay.Application.Dashboard;
@@ -36,13 +37,16 @@ public static class DependencyInjection
         services.AddScoped<PrivacyProcessor>();
         services.AddScoped<IInvoiceExtractor, InvoiceExtractor>();
         services.AddScoped<ImportExtractionProcessor>();
+        services.AddScoped<IntegrationService>();
+        services.AddScoped<EmailSyncProcessor>();
+        services.AddScoped<EmailSyncScheduler>();
         services.AddScoped<JobDispatcher>();
         return services;
     }
 }
 
 /// <summary>Despacha jobs persistentes para os casos de uso correspondentes.</summary>
-public sealed class JobDispatcher(RecurrenceGenerator recurrences, AlertGenerator alerts, PrivacyProcessor privacy, ImportExtractionProcessor extraction)
+public sealed class JobDispatcher(RecurrenceGenerator recurrences, AlertGenerator alerts, PrivacyProcessor privacy, ImportExtractionProcessor extraction, EmailSyncProcessor emailSync, EmailSyncScheduler emailScheduler)
 {
     public async Task RunAsync(Job job, CancellationToken ct)
     {
@@ -70,6 +74,18 @@ public sealed class JobDispatcher(RecurrenceGenerator recurrences, AlertGenerato
                     await extraction.ProcessAsync(importId, ownerUserId, ct);
                 }
 
+                break;
+            case Jobs.SyncEmail:
+                using (var doc = JsonDocument.Parse(job.Payload))
+                {
+                    var integrationId = doc.RootElement.GetProperty("integrationId").GetGuid();
+                    var ownerUserId = doc.RootElement.GetProperty("ownerUserId").GetGuid();
+                    await emailSync.ProcessAsync(integrationId, ownerUserId, ct);
+                }
+
+                break;
+            case Jobs.ScheduleEmailSync:
+                await emailScheduler.RunAsync(ct);
                 break;
             case Jobs.Cleanup:
                 await privacy.CleanupAsync(ct);

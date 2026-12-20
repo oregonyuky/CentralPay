@@ -308,9 +308,22 @@ namespace CentralPay.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("external_message_id");
 
+                    b.Property<DateTimeOffset?>("ExternalReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("external_received_at");
+
+                    b.Property<string>("ExternalSender")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_sender");
+
                     b.Property<string>("ExtractedFields")
                         .HasColumnType("jsonb")
                         .HasColumnName("extracted_fields");
+
+                    b.Property<Guid?>("IntegrationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("integration_id");
 
                     b.Property<Guid?>("InvoiceId")
                         .HasColumnType("uuid")
@@ -356,6 +369,9 @@ namespace CentralPay.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerUserId")
                         .HasDatabaseName("ix_imports_owner_user_id");
 
+                    b.HasIndex("IntegrationId", "OwnerUserId")
+                        .HasDatabaseName("ix_imports_integration_id_owner_user_id");
+
                     b.HasIndex("InvoiceId", "OwnerUserId")
                         .HasDatabaseName("ix_imports_invoice_id_owner_user_id");
 
@@ -368,6 +384,182 @@ namespace CentralPay.Infrastructure.Persistence.Migrations
                         .HasFilter("external_message_id IS NOT NULL AND external_attachment_id IS NOT NULL");
 
                     b.ToTable("imports");
+                });
+
+            modelBuilder.Entity("CentralPay.Domain.Entities.Integration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("account_reference");
+
+                    b.Property<DateTimeOffset?>("ConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consent_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DisconnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disconnected_at");
+
+                    b.Property<int>("InitialDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("initial_days");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_error_code");
+
+                    b.Property<DateTimeOffset?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sync_at");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<DateTimeOffset?>("PendingExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pending_expires_at");
+
+                    b.Property<string>("PendingStateHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("pending_state_hash");
+
+                    b.Property<string>("PendingVerifier")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("pending_verifier");
+
+                    b.Property<string>("RefreshToken")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("encrypted_tokens");
+
+                    b.Property<string>("Scopes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("scopes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<bool>("SyncEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sync_enabled");
+
+                    b.Property<DateTimeOffset?>("SyncedThrough")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("synced_through");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_integrations");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("ak_integrations_id_owner_user_id");
+
+                    b.HasIndex("OwnerUserId")
+                        .HasDatabaseName("ix_integrations_owner_user_id");
+
+                    b.HasIndex("PendingStateHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_integrations_pending_state_hash")
+                        .HasFilter("pending_state_hash IS NOT NULL");
+
+                    b.HasIndex("OwnerUserId", "Type")
+                        .IsUnique()
+                        .HasDatabaseName("ux_integrations_owner_type");
+
+                    b.ToTable("integrations", (string)null);
+                });
+
+            modelBuilder.Entity("CentralPay.Domain.Entities.IntegrationRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("IntegrationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("integration_id");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<string>("SenderPattern")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("sender_pattern");
+
+                    b.Property<string>("SubjectTerms")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("subject_terms");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_integration_rules");
+
+                    b.HasAlternateKey("Id", "OwnerUserId")
+                        .HasName("ak_integration_rules_id_owner_user_id");
+
+                    b.HasIndex("OwnerUserId")
+                        .HasDatabaseName("ix_integration_rules_owner_user_id");
+
+                    b.HasIndex("IntegrationId", "OwnerUserId")
+                        .HasDatabaseName("ix_integration_rules_integration_id_owner_user_id");
+
+                    b.HasIndex("SupplierId", "OwnerUserId")
+                        .HasDatabaseName("ix_integration_rules_supplier_id_owner_user_id");
+
+                    b.HasIndex("IntegrationId", "SenderPattern", "SubjectTerms")
+                        .IsUnique()
+                        .HasDatabaseName("ux_integration_rules_sender");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("IntegrationId", "SenderPattern", "SubjectTerms"), false);
+
+                    b.ToTable("integration_rules", (string)null);
                 });
 
             modelBuilder.Entity("CentralPay.Domain.Entities.Invoice", b =>
@@ -1490,12 +1682,55 @@ namespace CentralPay.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_imports_asp_net_users_owner_user_id");
 
+                    b.HasOne("CentralPay.Domain.Entities.Integration", null)
+                        .WithMany()
+                        .HasForeignKey("IntegrationId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_imports_integration_same_owner");
+
                     b.HasOne("CentralPay.Domain.Entities.Invoice", null)
                         .WithMany()
                         .HasForeignKey("InvoiceId", "OwnerUserId")
                         .HasPrincipalKey("Id", "OwnerUserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("fk_imports_invoice_same_owner");
+                });
+
+            modelBuilder.Entity("CentralPay.Domain.Entities.Integration", b =>
+                {
+                    b.HasOne("CentralPay.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_integrations_asp_net_users_owner_user_id");
+                });
+
+            modelBuilder.Entity("CentralPay.Domain.Entities.IntegrationRule", b =>
+                {
+                    b.HasOne("CentralPay.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_rules_asp_net_users_owner_user_id");
+
+                    b.HasOne("CentralPay.Domain.Entities.Integration", null)
+                        .WithMany()
+                        .HasForeignKey("IntegrationId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_rules_integration_same_owner");
+
+                    b.HasOne("CentralPay.Domain.Entities.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId", "OwnerUserId")
+                        .HasPrincipalKey("Id", "OwnerUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_rules_supplier_same_owner");
                 });
 
             modelBuilder.Entity("CentralPay.Domain.Entities.Invoice", b =>

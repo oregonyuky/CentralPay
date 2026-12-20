@@ -186,6 +186,15 @@ public sealed class Import : OwnedEntity
 
     public ImportSource Source { get; private set; }
 
+    /// <summary>Integração de origem (Gmail). Nulo no upload manual.</summary>
+    public Guid? IntegrationId { get; private set; }
+
+    /// <summary>Remetente da mensagem de origem (só o endereço; o corpo do e-mail nunca é guardado).</summary>
+    public string? ExternalSender { get; private set; }
+
+    /// <summary>Data da mensagem de origem.</summary>
+    public DateTimeOffset? ExternalReceivedAt { get; private set; }
+
     public ImportStatus Status { get; private set; }
 
     public string? ExternalMessageId { get; private set; }
@@ -201,6 +210,22 @@ public sealed class Import : OwnedEntity
     public Guid? InvoiceId { get; private set; }
 
     public Guid? DocumentId { get; private set; }
+
+    /// <summary>Importação de um anexo de e-mail (RF-039). A identidade externa evita duplicata (RF-040).</summary>
+    public static Import FromEmail(Guid ownerUserId, Guid integrationId, string messageId, string attachmentId, string sender, DateTimeOffset? receivedAt, string? sha256)
+    {
+        var import = new Import(ownerUserId, ImportSource.GMAIL, ScopeFor(integrationId), sha256)
+        {
+            IntegrationId = integrationId,
+            ExternalMessageId = messageId,
+            ExternalAttachmentId = attachmentId,
+            ExternalSender = sender,
+            ExternalReceivedAt = receivedAt,
+        };
+        return import;
+    }
+
+    public static string ScopeFor(Guid integrationId) => $"gmail:{integrationId:N}";
 
     /// <summary>Campos extraídos (fase 2). Nulo no MVP.</summary>
     public string? ExtractedFields { get; private set; }

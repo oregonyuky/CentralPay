@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using CentralPay.Application.Abstractions;
+using CentralPay.Application.Integrations;
 using CentralPay.Domain.Entities;
 using CentralPay.Infrastructure.Identity;
 using CentralPay.Infrastructure.Persistence;
@@ -173,6 +174,11 @@ public sealed class DbJobQueue(AppDbContext db, IClock clock) : IJobQueue
             ct);
         return rows > 0;
     }
+
+    public Task<int> CancelPendingAsync(string type, string payloadField, string value, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM jobs WHERE status = 'PENDENTE' AND type = {type} AND payload ->> {payloadField} = {value}",
+            ct);
 }
 
 /// <summary>Leitura de titulares ativos para jobs.</summary>
@@ -195,12 +201,23 @@ public sealed class UserDirectory(AppDbContext db) : IUserDirectory
 /// Exclusão definitiva (RF-006): remove arquivos e o usuário; o banco remove os dados privados em cascata
 /// (FK owner_user_id ON DELETE CASCADE). Executado pelo worker em escopo de sistema.
 /// </summary>
-public sealed class AccountEraser(AppDbContext db, IDocumentStorage storage, ILogger<AccountEraser> logger) : IAccountEraser
+public sealed class AccountEraser(AppDbContext db, IDocumentStorage storage, IEmailConnector email, IJobQueue jobs, ILogger<AccountEraser> logger) : IAccountEraser
 {
     public async Task EraseAsync(Guid userId, CancellationToken ct)
     {
         var keys = await db.Documents.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).Select(d => d.StorageKey).ToListAsync(ct);
         var exportKeys = await db.PrivacyRequests.IgnoreQueryFilters().Where(p => p.OwnerUserId == userId && p.ResultStorageKey != null).Select(p => p.ResultStorageKey!).ToListAsync(ct);
+
+        // Revoga no Google antes de apagar o token (RF-042); falha do Google não impede a exclusão.
+        var integrations = await db.Integrations.IgnoreQueryFilters().Where(i => i.OwnerUserId == userId).ToListAsync(ct);
+        foreach (var integration in integrations)
+        {
+            await jobs.CancelPendingAsync(Application.Common.Jobs.SyncEmail, "integrationId", integration.Id.ToString(), ct);
+            if (integration.RefreshToken is { } token)
+            {
+                await email.RevokeAsync(token, ct);
+            }
+        }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
@@ -208,6 +225,8 @@ public sealed class AccountEraser(AppDbContext db, IDocumentStorage storage, ILo
         await db.PaymentRecords.IgnoreQueryFilters().Where(p => p.OwnerUserId == userId).ExecuteDeleteAsync(ct);
         await db.Documents.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).ExecuteDeleteAsync(ct);
         await db.Imports.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).ExecuteDeleteAsync(ct);
+        await db.IntegrationRules.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).ExecuteDeleteAsync(ct);
+        await db.Integrations.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).ExecuteDeleteAsync(ct);
         await db.Notifications.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).ExecuteDeleteAsync(ct);
         await db.InvoiceEvents.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).ExecuteDeleteAsync(ct);
         await db.Invoices.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).ExecuteDeleteAsync(ct);
