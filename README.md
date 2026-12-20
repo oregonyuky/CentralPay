@@ -12,7 +12,7 @@ Aplicação web para centralizar contas domésticas (água, energia, aluguel, in
 |---|---|
 | Frontend (Next.js) | Implementado. **Verificado** em 20/12/2026: `lint`, `typecheck`, 31 testes unitários (Vitest) e `next build` passando. |
 | Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Verificado** em 20/12/2026: `dotnet restore` e `dotnet build -c Release` (avisos como erro) passando; `packages.lock.json` commitados. |
-| Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 67/67 unitários e 27/28 de integração passando. Falha conhecida: expiração do token de recuperação em CT-01 (o Identity usa o relógio do sistema; o teste avança só o `IClock`). |
+| Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 67/67 unitários e 28/28 de integração passando. |
 | Migrations EF Core | `InitialCreate` gerada e commitada em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
 | E2E (Playwright) | Escrito (`frontend/tests/e2e`), não executado (depende do backend). |
 | Docker Compose / CI | Escritos, não executados aqui (sem daemon Docker no ambiente de geração). |

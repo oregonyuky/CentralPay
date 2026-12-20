@@ -53,6 +53,8 @@ builder.Services
     })
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders()
+    // Substitui o provedor "Default" (recuperação de senha) por um que usa o IClock da aplicação.
+    .AddTokenProvider<ClockTokenProvider<AppUser>>(TokenOptions.DefaultProvider)
     .AddClaimsPrincipalFactory<AppClaimsFactory>();
 
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));

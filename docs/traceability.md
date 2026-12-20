@@ -1,20 +1,20 @@
 # Matriz de rastreabilidade
 
-Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento, Implementado, Testado, Bloqueado, Futuro. **“Testado” só com execução real.** Em 20/12/2026 o backend foi restaurado (NuGet), a migration `InitialCreate` gerada e `dotnet build -c Release` passou sem avisos; `dotnet test` contra PostgreSQL 16 local: **67/67 unitários e 27/28 de integração passando** (inclui a etapa 2 da fase 2, leitura automática de faturas). A falha restante é a verificação de token de recuperação expirado em CT-01: o `DataProtectorTokenProvider` do Identity usa o relógio do sistema, e o teste avança só o `IClock`; por isso os requisitos que dependem apenas de CT-01 continuam “Implementado”. Os 31 testes do frontend (Vitest), lint, typecheck e build do Next passaram em 20/12/2026. E2E (Playwright), Docker Compose e CI ainda não foram executados.
+Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento, Implementado, Testado, Bloqueado, Futuro. **“Testado” só com execução real.** Em 20/12/2026 o backend foi restaurado (NuGet), a migration `InitialCreate` gerada e `dotnet build -c Release` passou sem avisos; `dotnet test` contra PostgreSQL 16 local: **67/67 unitários e 28/28 de integração passando** (inclui a etapa 2 da fase 2, leitura automática de faturas). CT-01 passou depois que a validade do token de recuperação passou a seguir o `IClock` da aplicação (`ClockTokenProvider`). Os 31 testes do frontend (Vitest), lint, typecheck e build do Next passaram em 20/12/2026. E2E (Playwright), Docker Compose e CI ainda não foram executados.
 
 ## Requisitos funcionais
 
 | ID | Fase | Componente | Arquivo/endpoint | Teste | Status | Evidência/observação |
 |---|---|---|---|---|---|---|
-| RF-001 | 1 | Conta | POST /auth/register · AuthEndpoints | CT-01 | Implementado | Aceite da política registrado; categorias iniciais criadas. CT-01 executado em 20/12/2026: falhou só na expiração do token de recuperação (o Identity usa o relógio do sistema, não o IClock do teste); as etapas anteriores (cadastro, 9 categorias, logout, erro genérico de login, token reutilizado) passaram. |
-| RF-002 | 1 | Conta | POST /auth/login | CT-01 | Implementado | Erro genérico; lockout; rate limit. CT-01 executado em 20/12/2026: falhou só na expiração do token de recuperação (o Identity usa o relógio do sistema, não o IClock do teste); as etapas anteriores (cadastro, 9 categorias, logout, erro genérico de login, token reutilizado) passaram. |
+| RF-001 | 1 | Conta | POST /auth/register · AuthEndpoints | CT-01 | Testado | Aceite da política registrado; categorias iniciais criadas. CT-01 (Register_login_logout_and_password_reset): `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
+| RF-002 | 1 | Conta | POST /auth/login | CT-01 | Testado | Erro genérico; lockout; rate limit. CT-01 (Register_login_logout_and_password_reset): `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-003 | 1 | Conta | POST /auth/logout · DbTicketStore | CT-01 | Testado | Ticket no servidor removido no logout (teste dedicado). Logout_invalidates_session_on_server: `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
-| RF-004 | 1 | Conta | forgot/reset-password · FileEmailSender | CT-01 | Implementado | Token de uso único, 1 h; caixa local; sem token em log. CT-01 executado em 20/12/2026: falhou só na expiração do token de recuperação (o Identity usa o relógio do sistema, não o IClock do teste); as etapas anteriores (cadastro, 9 categorias, logout, erro genérico de login, token reutilizado) passaram. |
+| RF-004 | 1 | Conta | forgot/reset-password · FileEmailSender | CT-01 | Testado | Token de uso único, 1 h (expiração pelo IClock da aplicação, ClockTokenProvider; testado com 59 min válido e 2 h expirado); caixa local; sem token em log. CT-01 (Register_login_logout_and_password_reset): `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-005 | 1 | Conta | PATCH /profile · /profile/password · /profile/email(+confirm) | — | Implementado | Troca de senha encerra sessões; e-mail exige link. Sem teste automatizado dedicado. |
 | RF-006 | 1 | Privacidade | /privacy/requests · PrivacyProcessor · AccountEraser | CT-20 | Testado | Reautenticação, confirmação textual, estado auditado. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-007 | 2 | Conta | — | — | Futuro | MFA e gestão de sessões ativas (tabela auth_sessions já existe). |
 | RF-008 | 1 | Organização | /residences · ResidenceService | CT-21 | Testado | Residência padrão única (índice parcial). `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
-| RF-009 | 1 | Organização | CategoryService.InitialFor | CT-01 | Implementado | 9 categorias por titular no cadastro. CT-01 executado em 20/12/2026: falhou só na expiração do token de recuperação (o Identity usa o relógio do sistema, não o IClock do teste); as etapas anteriores (cadastro, 9 categorias, logout, erro genérico de login, token reutilizado) passaram. |
+| RF-009 | 1 | Organização | CategoryService.InitialFor | CT-01 | Testado | 9 categorias por titular no cadastro. CT-01 (Register_login_logout_and_password_reset): `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-010 | 1 | Organização | /categories (+archive) | CT-21 | Testado | Somente arquivamento. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-011 | 1 | Organização | /suppliers | CT-02 | Testado | Website só HTTPS; referência mascarada. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-012 | 1 | Organização | /suppliers (search, archive) | CT-21 | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
@@ -107,7 +107,7 @@ Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento,
 | ID | Categoria | Implementação | Teste | Status | Evidência/observação |
 |---|---|---|---|---|---|
 | RNF-01 | Segurança | Cookies HttpOnly/Secure/SameSite, antiforgery, HTTPS em produção | CT-30 | Implementado | HTTPS depende do deploy. CT-30 parcial (CSRF e rotas privadas) passou em 20/12/2026. |
-| RNF-02 | Segurança | Identity, lockout, rate limit, enumeração | CT-01 | Implementado | Cadastro com e-mail existente: mensagem neutra (ver security.md). CT-01 executado em 20/12/2026: falhou só na expiração do token de recuperação (o Identity usa o relógio do sistema, não o IClock do teste); as etapas anteriores (cadastro, 9 categorias, logout, erro genérico de login, token reutilizado) passaram. |
+| RNF-02 | Segurança | Identity, lockout, rate limit, enumeração | CT-01 | Testado | Cadastro com e-mail existente: mensagem neutra (ver security.md). CT-01 (Register_login_logout_and_password_reset): `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RNF-03 | Autorização | Escopo por titular em consultas, arquivos, exports, jobs | CT-02 | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RNF-04 | Segurança | Validação servidor, EF parametrizado, sem SSRF, redirect interno | CT-30 | Implementado | Redirect pós-login só para /app (frontend). CT-30 parcial (CSRF e rotas privadas) passou em 20/12/2026. |
 | RNF-05 | Segurança | Assinatura, tamanho, armazenamento privado | CT-11 | Testado | Antimalware não configurado. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
@@ -127,13 +127,13 @@ Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento,
 | RNF-19 | Compatibilidade | Navegadores modernos | — | Pendente | Sem teste cruzado de navegadores. |
 | RNF-20 | Seg. operacional | gitleaks, npm audit, dotnet vulnerable no CI | CT-30 | Implementado | CI não executado ainda. |
 | RNF-21 | Conf. financeira | Informado ≠ confirmado; sem pagamento real | CT-14 | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
-| RNF-22 | Qualidade | Testes de regras críticas | — | Em desenvolvimento | Backend executado em 20/12/2026: 67/67 unitários, 27/28 integração (ver CT-01). Cobertura não medida. |
+| RNF-22 | Qualidade | Testes de regras críticas | — | Em desenvolvimento | Backend executado em 20/12/2026: 67/67 unitários, 28/28 integração. Cobertura não medida. |
 
 ## Próximos passos (checkpoint)
 
 1. ~~Restaurar pacotes, commitar `packages.lock.json` e a migration `InitialCreate`~~ (feito em 20/12/2026).
 2. ~~`dotnet build -c Release` e correção dos erros de compilação~~ (feito em 20/12/2026).
-3. Resolver a verificação de token expirado em CT-01 (tornar a expiração testável com o relógio da aplicação ou ajustar o teste) e então marcar RF-001/002/004/009 e RNF-02 como “Testado”.
+3. ~~Resolver a verificação de token expirado em CT-01~~ (feito em 20/12/2026: o token de recuperação passou a usar o `IClock`; CT-01 passa).
 4. Subir API + frontend e executar o E2E Playwright (desktop e mobile); revisão visual 360 px / desktop (CT-26).
 5. Teste de carga (CT-27) e de restauração de backup (CT-28).
 6. Fase 2: o responsável autorizou em 20/12/2026 começar pela etapa 2 (leitura automática no upload manual), já implementada. Pendente: testar OCR num host com tesseract, testes para PDF protegido e limite de páginas, e as etapas de Gmail.

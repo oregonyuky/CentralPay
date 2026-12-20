@@ -56,6 +56,21 @@ public partial class AuthAndIsolationTests(ApiFactory factory)
             factory.Clock.UtcNow = factory.Clock.UtcNow.AddHours(-2);
         }
 
+        // Ainda dentro da hora de validade: o token funciona (a expiração segue o IClock da aplicação).
+        await (await s.PostAsync("/api/v1/auth/forgot-password", new { email = s.Email })).EnsureStatusAsync(HttpStatusCode.Accepted);
+        var mail3 = Directory.GetFiles(factory.MailDir).OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllText).Last(m => m.Contains(s.Email, StringComparison.Ordinal));
+        var token3 = TokenRegex().Match(mail3).Groups[1].Value;
+        Assert.NotEqual(token2, token3);
+        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(59);
+        try
+        {
+            await (await s.PostAsync("/api/v1/auth/reset-password", new { email = s.Email, token = token3, newPassword = "nova-senha-segura-1" })).EnsureStatusAsync(HttpStatusCode.NoContent);
+        }
+        finally
+        {
+            factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(-59);
+        }
+
         await (await s.PostAsync("/api/v1/auth/login", new { email = s.Email, password = "nova-senha-segura-1" })).EnsureStatusAsync(HttpStatusCode.OK);
         await s.RefreshCsrfAsync();
         await (await s.GetAsync("/api/v1/auth/me")).EnsureStatusAsync(HttpStatusCode.OK);
