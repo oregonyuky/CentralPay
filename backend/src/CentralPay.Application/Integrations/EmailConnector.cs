@@ -87,3 +87,41 @@ public sealed class GmailOptions
 
     public int TimeoutSeconds { get; set; } = 30;
 }
+
+/// <summary>Linha de diagnóstico na inicialização: diz o modo e o que falta, nunca os valores.</summary>
+public static class GmailStartup
+{
+    public static void Log(GmailOptions o, Microsoft.Extensions.Logging.ILogger logger, bool needsRedirect)
+    {
+        if (string.Equals(o.Mode, "Fake", StringComparison.OrdinalIgnoreCase))
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(logger, "Gmail: caixa simulada (Gmail:Mode=Fake).");
+            return;
+        }
+
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(o.ClientId))
+        {
+            missing.Add("Gmail:ClientId");
+        }
+
+        if (string.IsNullOrWhiteSpace(o.ClientSecret))
+        {
+            missing.Add("Gmail:ClientSecret");
+        }
+
+        if (needsRedirect && string.IsNullOrWhiteSpace(o.RedirectUri))
+        {
+            missing.Add("Gmail:RedirectUri");
+        }
+
+        if (missing.Count == 0)
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(logger, "Gmail: Google real configurado (redirect {RedirectUri}).", needsRedirect ? o.RedirectUri : "não usado no worker");
+        }
+        else
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(logger, "Gmail: indisponível; faltam {Missing}.", string.Join(", ", missing));
+        }
+    }
+}

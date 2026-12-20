@@ -1,5 +1,6 @@
 using CentralPay.Application;
 using CentralPay.Application.Abstractions;
+using CentralPay.Application.Integrations;
 using CentralPay.Infrastructure;
 using CentralPay.Infrastructure.Jobs;
 using CentralPay.Infrastructure.Persistence;
@@ -20,13 +21,14 @@ builder.Services.AddHostedService<JobWorker>();
 await builder.Build().RunAsync();
 
 /// <summary>Loop do worker: agenda jobs periódicos e executa a fila com lease.</summary>
-internal sealed class JobWorker(JobRunner runner, IOptions<WorkerOptions> options, ILogger<JobWorker> logger) : BackgroundService
+internal sealed class JobWorker(JobRunner runner, IOptions<WorkerOptions> options, IOptions<GmailOptions> gmail, ILogger<JobWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var lease = TimeSpan.FromMinutes(options.Value.LeaseMinutes);
         var interval = TimeSpan.FromSeconds(Math.Max(1, options.Value.PollIntervalSeconds));
         logger.LogInformation("Worker iniciado (intervalo {Interval}s).", interval.TotalSeconds);
+        GmailStartup.Log(gmail.Value, logger, needsRedirect: false);
 
         while (!stoppingToken.IsCancellationRequested)
         {

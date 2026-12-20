@@ -121,16 +121,39 @@ Em **Integrações**, o titular conecta o Gmail, cadastra os remetentes das fatu
 1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto e ative a **Gmail API**.
 2. Em *Google Auth Platform → Público-alvo*, mantenha **Testing** e adicione o seu e-mail em *Usuários de teste*. Em *Acesso a dados*, adicione os escopos `openid`, `email` e `https://www.googleapis.com/auth/gmail.messages.readonly` (leitura de mensagens; o Google exibe "Ler seus e-mails").
 3. Em *Clientes*, crie um **ID do cliente OAuth** do tipo *Aplicativo da Web* com o URI de redirecionamento autorizado `http://localhost:3000/api/v1/integrations/gmail/callback` (em produção, `https://SEU_DOMINIO/api/v1/integrations/gmail/callback`; é a origem do **frontend**, que encaminha `/api/v1` para a API).
-4. Configure a API e o worker com variáveis de ambiente (nunca no git):
+4. Guarde as credenciais fora do git. Em desenvolvimento, use *user-secrets*: a API e o worker compartilham o mesmo `secrets.json`, que fica no seu perfil, fora do repositório. Na pasta `backend`:
 
    ```bash
-   export Gmail__Mode=Google
-   export Gmail__ClientId="SEU_CLIENT_ID.apps.googleusercontent.com"
-   export Gmail__ClientSecret="SEU_CLIENT_SECRET"
-   export Gmail__RedirectUri="http://localhost:3000/api/v1/integrations/gmail/callback"
+   dotnet user-secrets set "Gmail:Mode" "Google" --project src/CentralPay.Api
    ```
 
-   O worker só precisa de `ClientId` e `ClientSecret` (para renovar o acesso). Em Development, defina `Gmail__Mode=Google` para sair da caixa simulada.
+   ```bash
+   dotnet user-secrets set "Gmail:ClientId" "SEU_CLIENT_ID.apps.googleusercontent.com" --project src/CentralPay.Api
+   ```
+
+   ```bash
+   dotnet user-secrets set "Gmail:ClientSecret" "SEU_CLIENT_SECRET" --project src/CentralPay.Api
+   ```
+
+   ```bash
+   dotnet user-secrets set "Gmail:RedirectUri" "http://localhost:3000/api/v1/integrations/gmail/callback" --project src/CentralPay.Api
+   ```
+
+   Para voltar à caixa simulada: `dotnet user-secrets clear --project src/CentralPay.Api`. Em produção, use variáveis de ambiente (`Gmail__ClientId`, `Gmail__ClientSecret`, `Gmail__RedirectUri`, `Gmail__Mode=Google`) ou o cofre de segredos do provedor. O worker só precisa de `ClientId` e `ClientSecret`.
+5. Ao iniciar, a API e o worker registram uma linha `Gmail: ...` dizendo o modo e o que falta (nunca os valores). Espere ver `Gmail: Google real configurado` nos dois.
+
+**Problemas comuns na conexão real**
+
+| Sintoma | Causa provável |
+|---|---|
+| Google mostra `Erro 400: redirect_uri_mismatch` | O URI do passo 3 não é idêntico ao `Gmail:RedirectUri` (porta, `http` vs `https`, barra no fim). |
+| Google mostra `Erro 403: access_denied` | O e-mail não está em *Usuários de teste* (passo 2). |
+| "O Google não verificou este app" | Esperado em modo *Testing*: clique em *Continuar*. |
+| Volta com "O Google recusou a autorização" | `ClientSecret` errado, ou o cliente não é do tipo *Aplicativo da Web*. |
+| Volta com "O Google não liberou o acesso contínuo" | O Google não mandou o refresh token. Remova o app em myaccount.google.com/permissions e conecte de novo. |
+| Cartão diz "não foi configurada neste servidor" | Falta alguma chave na API (veja a linha `Gmail:` do log). |
+| Sincronizar fica em "O Gmail não respondeu…" | O worker está sem `ClientId`/`ClientSecret` (linha `Gmail:` do log do worker) ou sem acesso à internet. |
+| Conectado, sincronizou e nada chegou | O remetente cadastrado não é exatamente o do e-mail (abra a mensagem e copie o endereço), a fatura é mais antiga que o período inicial, ou o anexo não é PDF/PNG/JPG (link para baixar não conta). |
 
 | Chave (`Gmail:`) | Padrão | Uso |
 |---|---|---|

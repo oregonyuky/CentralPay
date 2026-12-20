@@ -135,6 +135,10 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tag
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+CentralPay.Application.Integrations.GmailStartup.Log(
+    app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<CentralPay.Application.Integrations.GmailOptions>>().Value,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("CentralPay.Gmail"),
+    needsRedirect: true);
 
 // Comandos administrativos: "migrate" (tarefa de release) e "seed-demo" (dados fictícios opt-in).
 if (args.Length > 0 && args[0] is "migrate" or "seed-demo")
