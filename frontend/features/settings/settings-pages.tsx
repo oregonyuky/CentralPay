@@ -10,6 +10,7 @@ import { ApiError, api, downloadFile, qs, resetCsrf } from "@/lib/api";
 import { formatDateTime, formatMonth } from "@/lib/format";
 import { useCategories, useMe, useNotificationPreferences, useNotifications, usePrivacyRequests, useSuppliers } from "@/lib/queries";
 import type { Me } from "@/lib/types";
+import { GmailCard } from "../integrations/gmail-card";
 
 // ---------- Notificações (RF-064/065) ----------
 
@@ -18,6 +19,7 @@ const kindLabels = {
   VENCE_HOJE: "Vence hoje",
   ATRASO: "Atraso",
   REVISAO_PENDENTE: "Revisão pendente",
+  INTEGRACAO: "Integração",
 };
 
 export function NotificationsPage() {
@@ -177,11 +179,11 @@ export function ReportsPage() {
   );
 }
 
-// ---------- Integrações (fase 2+, indisponíveis) ----------
+// ---------- Integrações (RF-037 a RF-042; fases 3 e 4 indisponíveis) ----------
 
 export function IntegrationsPage() {
+  const params = useSearchParams();
   const items = [
-    { name: "Gmail", phase: "Fase 2", text: "Importar faturas de remetentes autorizados via OAuth, com escopo mínimo." },
     {
       name: "Leitura automática de faturas",
       phase: "Fase 2",
@@ -193,8 +195,11 @@ export function IntegrationsPage() {
   ];
   return (
     <div>
-      <PageHeader title="Integrações" description="Nenhuma conexão com serviços externos está ativa nesta versão." />
+      <PageHeader title="Integrações" description="Conexões opcionais. Nada é lido sem a sua autorização, e tudo o que chega passa pela sua revisão." />
       <ul className="grid gap-3 *:min-w-0 md:grid-cols-2">
+        <li className="md:col-span-2">
+          <GmailCard returnStatus={params.get("gmail")} returnReason={params.get("motivo")} />
+        </li>
         {items.map((i) => (
           <li key={i.name}>
             <Card as="article" className="h-full">

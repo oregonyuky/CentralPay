@@ -21,6 +21,16 @@ export default function PrivacyPolicyPage() {
       <p>Arquivos temporários por até 24 horas; logs operacionais sem dados sensíveis por 30 dias; exportações por 7 dias; demais dados enquanto a conta estiver ativa ou até solicitação de exclusão.</p>
       <h2 className="mt-4 font-semibold">Seus direitos</h2>
       <p>Em Configurações você pode exportar seus dados e excluir sua conta, com confirmação de senha. Canal de contato a definir pelo responsável antes da operação real.</p>
+      <h2 className="mt-4 font-semibold">Integração com o Gmail (opcional)</h2>
+      <p>
+        Só é ativada se você conectar a sua conta, com o seu consentimento na tela do Google. O acesso é somente leitura (permissão
+        &ldquo;gmail.messages.readonly&rdquo;): a CentralPay não envia, apaga nem altera e-mails. São buscadas apenas mensagens com anexo dos
+        remetentes que você cadastrar. De cada mensagem aceita guardamos o anexo da fatura, o endereço do remetente, a data de recebimento e os
+        identificadores da mensagem e do anexo (para não importar duas vezes). O texto dos e-mails não é guardado. O token de acesso fica
+        criptografado e nunca aparece em telas, exportações ou logs. Ao desconectar ou excluir a conta, pedimos ao Google a revogação do acesso e
+        apagamos o token. O uso das informações recebidas das APIs do Google segue a Política de Dados do Usuário dos Serviços de API do Google,
+        incluindo os requisitos de uso limitado.
+      </p>
       <h2 className="mt-4 font-semibold">Pagamentos</h2>
       <p>A CentralPay não realiza pagamentos nem custodia recursos. Registros de pagamento são declarações suas (&ldquo;Pagamento informado&rdquo;), não confirmações bancárias.</p>
     </article>

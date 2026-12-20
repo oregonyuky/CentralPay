@@ -89,6 +89,17 @@ test("páginas autenticadas: responsivas e sem violações graves de acessibilid
   await expect(page).toHaveURL(/\/app\/contas\/[0-9a-f-]{36}$/);
   const invoiceRoute = new URL(page.url()).pathname;
 
+  // Gmail conectado (caixa simulada) com uma regra de remetente longa: o cartão completo também é auditado.
+  await page.goto("/app/integracoes");
+  await page.getByRole("button", { name: "Conectar Gmail" }).click();
+  await expect(page).toHaveURL(/gmail=conectado/);
+  const rules = page.getByRole("region", { name: "Remetentes autorizados" });
+  await rules.getByLabel("E-mail ou domínio do remetente").fill("faturas-e-segundas-vias.mensais@distribuidora-de-energia-ficticia.example");
+  await rules.getByLabel("Fornecedor").selectOption({ label: "Energia Fictícia com Nome Bem Comprido E2E" });
+  await rules.getByLabel("Palavras no assunto (opcional)").fill("fatura dezembro");
+  await rules.getByRole("button", { name: "Adicionar" }).click();
+  await expect(rules.getByRole("listitem")).toHaveCount(1);
+
   const problems: string[] = [];
   for (const route of [...appRoutes, invoiceRoute]) problems.push(...(await check(page, route)));
   expect(problems).toEqual([]);

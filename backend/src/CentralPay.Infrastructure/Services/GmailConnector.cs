@@ -64,7 +64,12 @@ public sealed class GmailConnector(HttpClient http, IOptions<GmailOptions> optio
 
     public async Task<string> GetAccessTokenAsync(string refreshToken, CancellationToken ct)
     {
-        EnsureConfigured();
+        // O worker só renova tokens: basta o client id/secret (o redirect URI é usado apenas na API).
+        if (string.IsNullOrWhiteSpace(_o.ClientId) || string.IsNullOrWhiteSpace(_o.ClientSecret))
+        {
+            throw new EmailProviderException("Gmail:ClientId e Gmail:ClientSecret não configurados no worker.");
+        }
+
         using var doc = await PostTokenAsync(
             new Dictionary<string, string>
             {

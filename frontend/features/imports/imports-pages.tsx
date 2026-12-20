@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFilters } from "@/components/providers";
 import { Alert, Button, Card, EmptyState, ErrorMessage, Loading, Modal, PageHeader, Pagination, SelectField, cx, errorText, useToast } from "@/components/ui";
 import { ApiError, api, apiFetch, newIdempotencyKey } from "@/lib/api";
-import { formatBytes, formatDate, formatDateTime, formatMoney, formatMonth } from "@/lib/format";
+import { formatBytes, formatDate, formatDateTime, formatMoney, formatMonth, importErrorLabels } from "@/lib/format";
 import { invoiceRelatedKeys, useImportDetail, useImports, useResidences } from "@/lib/queries";
 import type { ImportItem, ImportStatus, InvoiceDetail } from "@/lib/types";
 import { DuplicateModal, duplicateCandidates } from "../invoices/duplicates";
@@ -23,7 +23,7 @@ const statusLabels: Record<ImportStatus, string> = {
   FALHA: "Descartado/falha",
 };
 
-/** Fila de importações manuais (RF-029, RF-034 parcial no MVP). */
+/** Fila de importações: envio manual e Gmail (RF-029, RF-034, RF-039). */
 export function ImportsPage() {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -90,7 +90,12 @@ export function ImportsPage() {
               }}
             />
           </label>
-          <p className="text-xs text-muted">Vencimento, valor e código de pagamento são lidos do documento e sugeridos na revisão. Importação por e-mail está prevista para uma próxima etapa.</p>
+          <p className="text-xs text-muted">Vencimento, valor e código de pagamento são lidos do documento e sugeridos na revisão. Para receber faturas por e-mail, conecte o Gmail em{" "}
+            <Link href="/app/integracoes" className="underline">
+              Integrações
+            </Link>
+            .
+          </p>
         </div>
       </Card>
 
@@ -113,7 +118,7 @@ export function ImportsPage() {
       ) : imports.isError ? (
         <ErrorMessage error={imports.error} onRetry={() => imports.refetch()} />
       ) : imports.data.items.length === 0 ? (
-        <EmptyState title="Nenhuma importação" description="Os documentos enviados aparecem aqui até serem revisados." />
+        <EmptyState title="Nenhuma importação" description="Os documentos enviados, e as faturas que chegam pelo Gmail, aparecem aqui até serem revisados." />
       ) : (
         <>
           <ul className="divide-y divide-line rounded-xl border border-line bg-white">
@@ -121,10 +126,22 @@ export function ImportsPage() {
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{i.document?.originalName ?? i.invoiceDescription ?? "Documento"}</span>
-                  <span className="text-xs text-muted">
-                    {formatDateTime(i.createdAt)}
+                  <span className="block text-xs text-muted">
+                    {i.source === "GMAIL" ? (
+                      <>
+                        Gmail · <span className="break-all">{i.sender ?? "remetente"}</span>
+                        {i.receivedAt && ` · recebido em ${formatDateTime(i.receivedAt)}`}
+                      </>
+                    ) : (
+                      <>
+                        Envio manual · {formatDateTime(i.createdAt)}
+                      </>
+                    )}
                     {i.document && ` · ${formatBytes(i.document.sizeBytes)}`}
                   </span>
+                  {i.errorCode && (i.status === "FALHA" || i.status === "DUPLICADO") && (
+                    <span className="block text-xs text-muted">{importErrorLabels[i.errorCode] ?? i.errorCode}</span>
+                  )}
                 </span>
                 <span className="flex items-center gap-3">
                   <span className={cx("rounded-full px-2 py-0.5 text-xs font-semibold", i.status === "REVISAO" ? "bg-warn-50 text-warn" : i.status === "CONCLUIDO" ? "bg-brand-50 text-brand-700" : "bg-slate-100 text-slate-600")}>
@@ -256,6 +273,12 @@ export function ImportReviewPage({ id }: { id: string }) {
         </Link>
         <PageHeader title="Revisar documento" description={d.import.document?.originalName ?? undefined} />
       </div>
+      {d.import.source === "GMAIL" && (
+        <Alert tone="info" title="Recebido pelo Gmail">
+          Anexo de <span className="break-all font-medium">{d.import.sender ?? "remetente cadastrado"}</span>
+          {d.import.receivedAt && <> em {formatDateTime(d.import.receivedAt)}</>}. Confira os dados com o documento: e-mails podem ser falsificados, e nada é pago automaticamente.
+        </Alert>
+      )}
       {!reviewable && (
         <Alert tone="info">
           Esta importação está com status &ldquo;{statusLabels[d.import.status]}&rdquo;.{" "}

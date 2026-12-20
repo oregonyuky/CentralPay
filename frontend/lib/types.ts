@@ -225,6 +225,9 @@ export interface ImportItem {
   updatedAt: string;
   /** Leitura automática do documento (fase 2). Ausente em importações antigas. */
   extraction?: ExtractionSnapshot | null;
+  /** Remetente e data de recebimento, quando veio do Gmail (fase 2). */
+  sender?: string | null;
+  receivedAt?: string | null;
 }
 
 export type ExtractionStatus = "PENDENTE" | "CONCLUIDA" | "SEM_TEXTO" | "PROTEGIDO" | "ILEGIVEL" | "LIMITE_PAGINAS" | "TEMPO_ESGOTADO" | "INDISPONIVEL";
@@ -304,7 +307,7 @@ export interface CalendarData {
 export interface NotificationItem {
   id: string;
   invoiceId: string | null;
-  kind: "VENCIMENTO_PROXIMO" | "VENCE_HOJE" | "ATRASO" | "REVISAO_PENDENTE";
+  kind: "VENCIMENTO_PROXIMO" | "VENCE_HOJE" | "ATRASO" | "REVISAO_PENDENTE" | "INTEGRACAO";
   title: string;
   message: string;
   scheduledFor: string;
@@ -332,4 +335,37 @@ export interface PrivacyRequestItem {
   reasonCode: string | null;
   downloadAvailable: boolean;
   resultExpiresAt: string | null;
+}
+
+export type IntegrationStatus = "NAO_CONECTADA" | "ATIVA" | "REQUER_RECONEXAO" | "DESCONECTADA";
+
+export interface IntegrationRule {
+  id: string;
+  /** "faturas@empresa.com.br" ou "@empresa.com.br" (domínio inteiro). */
+  senderPattern: string;
+  subjectTerms: string | null;
+  supplierId: string;
+  supplierName: string | null;
+  active: boolean;
+}
+
+/** Integração de e-mail (fase 2). Nunca traz tokens; a conta vem mascarada. */
+export interface Integration {
+  id: string | null;
+  type: "GMAIL";
+  status: IntegrationStatus;
+  /** Servidor com credenciais do Google configuradas. */
+  available: boolean;
+  /** Caixa de teste (ambiente de desenvolvimento): nada sai para o Google. */
+  testMode: boolean;
+  accountReference: string | null;
+  consentAt: string | null;
+  lastSyncAt: string | null;
+  lastErrorCode: string | null;
+  syncEnabled: boolean;
+  initialDays: number;
+  syncIntervalHours: number;
+  importedCount: number;
+  pendingReviewCount: number;
+  rules: IntegrationRule[];
 }

@@ -18,6 +18,7 @@ import type {
   PaymentOptions,
   PrivacyRequestItem,
   Recurrence,
+  Integration,
   Residence,
   Supplier,
 } from "./types";
@@ -40,10 +41,20 @@ export const keys = {
   notifications: (params: Record<string, unknown>) => ["notifications", params] as const,
   notificationPrefs: ["notification-preferences"] as const,
   privacy: ["privacy-requests"] as const,
+  integrations: ["integrations"] as const,
 };
 
 /** Chaves invalidadas após qualquer alteração em faturas (totais e listas dependem delas). */
 export const invoiceRelatedKeys = [["invoices"], ["invoice"], ["invoice-events"], ["payment-options"], ["dashboard"], ["calendar"], ["imports"], ["import"], ["recurrences"]];
+
+export function useIntegrations(options: { pollWhile?: (data: Integration[] | undefined) => boolean } = {}) {
+  return useQuery({
+    queryKey: keys.integrations,
+    queryFn: () => api<Integration[]>("/integrations"),
+    // Depois de "Sincronizar agora", acompanha o worker até a sincronização terminar.
+    refetchInterval: (q) => (options.pollWhile?.(q.state.data) ? 3000 : false),
+  });
+}
 
 export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: () => api<Me>("/auth/me"), retry: false, staleTime: 60_000 });

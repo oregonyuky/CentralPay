@@ -136,6 +136,18 @@ export const sourceLabels: Record<string, string> = {
   MANUAL: "Manual",
   IMPORTACAO: "Importação",
   RECORRENCIA: "Recorrência",
+  GMAIL: "Gmail",
+};
+
+/** Motivo de uma importação descartada ou com falha. */
+export const importErrorLabels: Record<string, string> = {
+  DESCARTADA_PELO_USUARIO: "Descartada por você",
+  CONTEUDO_INCOMPATIVEL: "O arquivo não corresponde ao tipo informado",
+  PDF_INVALIDO: "PDF inválido ou corrompido",
+  ARQUIVO_VAZIO: "Arquivo vazio",
+  ARQUIVO_GRANDE_DEMAIS: "Arquivo acima do limite de tamanho",
+  TIPO_NAO_SUPORTADO: "Tipo de arquivo não suportado",
+  REMETENTE_NAO_AUTENTICADO: "Remetente não confirmado pelo Gmail (possível e-mail falso); anexo não baixado",
 };
 
 export const eventLabels: Record<string, string> = {
