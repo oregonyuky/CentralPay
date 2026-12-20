@@ -21,6 +21,7 @@
 - **Códigos de pagamento** (linha digitável, Pix): criptografados com Data Protection; mascarados em listas, detalhes, exportações e eventos; revelados somente em `POST /payment-code/reveal` (fatura ABERTA, código válido), com evento auditável sem o conteúdo.
 - **Chaves**: diretório configurável (`DataProtection:KeysPath`), fora do banco e do git. Em produção, montar volume/segredo gerenciado e considerar proteção das chaves com KMS/certificado (`ProtectKeysWith*`). Rotação automática de 90 dias do Data Protection.
 - **Referência de cliente/unidade consumidora**: mascarada nas listagens, visível ao editar.
+- **Gmail (fase 2)**: só o refresh token é guardado, cifrado com Data Protection em propósito próprio (`CentralPay.IntegrationTokens.v1`); nunca em logs, respostas da API ou exportação. OAuth com PKCE (S256) e `state` de uso único (hash no banco, 10 min, preso ao titular). Escopo `gmail.messages.readonly`. E-mail é conteúdo não confiável: corpo e links não são lidos; anexos passam pela mesma validação do upload; remetente exato conferido localmente; DMARC reprovado pelo Gmail impede o download; a revisão avisa que remetentes podem ser falsificados. Desconectar e excluir a conta revogam o acesso no Google. Decisões em ADR-0011.
 - Não coletamos CPF, endereço completo, senhas bancárias nem códigos de autenticação.
 
 ## Privacidade (LGPD — validar juridicamente antes de operação real)
@@ -31,4 +32,4 @@
 
 ## Pendências antes de produção
 
-Revisão jurídica/LGPD; antimalware de uploads; MFA (RF-007); proteção das chaves com KMS; WAF/rate limit na borda; análise independente de segurança; política de retenção de logs no provedor; confirmação de e-mail obrigatória (hoje o cadastro com e-mail existente responde com mensagem neutra, o que reduz mas não elimina enumeração).
+Revisão jurídica/LGPD; antimalware de uploads (inclui anexos do Gmail); verificação do app no Google (escopo restrito) antes de liberar o Gmail fora do modo de teste; MFA (RF-007); proteção das chaves com KMS; WAF/rate limit na borda; análise independente de segurança; política de retenção de logs no provedor; confirmação de e-mail obrigatória (hoje o cadastro com e-mail existente responde com mensagem neutra, o que reduz mas não elimina enumeração).

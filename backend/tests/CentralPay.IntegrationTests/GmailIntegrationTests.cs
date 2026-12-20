@@ -266,6 +266,46 @@ public class GmailIntegrationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Provider_failure_keeps_the_cursor_and_retries_with_backoff()
+    {
+        Mailbox.Clear();
+        var s = await factory.RegisterAsync();
+        var (gmail, _) = await ConnectWithRuleAsync(s);
+        Mailbox.Add(Bill("f-1"));
+        Mailbox.FailSearch = true;
+        await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync");
+        await factory.Jobs.DrainAsync(Lease, default);
+
+        var failed = await GmailAsync(s);
+        Assert.Equal(("ATIVA", "GMAIL_INDISPONIVEL"), (failed.Status, failed.LastErrorCode));
+        Assert.Null(failed.LastSyncAt);
+        Assert.Empty(await ImportsOfAsync(s.UserId));
+        await using (var db = factory.CreateSystemContext())
+        {
+            Assert.Null((await db.Integrations.SingleAsync(i => i.Id == gmail.Id)).SyncedThrough);
+            Assert.Equal(1, await PendingSyncJobsAsync(db, gmail.Id!.Value));
+        }
+
+        // Gmail de volta: a nova tentativa (após o backoff) importa e avança o cursor.
+        Mailbox.FailSearch = false;
+        var now = factory.Clock.UtcNow;
+        factory.Clock.UtcNow = now.AddHours(1);
+        try
+        {
+            await factory.Jobs.DrainAsync(Lease, default);
+        }
+        finally
+        {
+            factory.Clock.UtcNow = now;
+        }
+
+        var recovered = await GmailAsync(s);
+        Assert.Null(recovered.LastErrorCode);
+        Assert.NotNull(recovered.LastSyncAt);
+        Assert.Single(await ImportsOfAsync(s.UserId));
+    }
+
+    [Fact]
     public async Task Disconnect_revokes_cancels_pending_sync_and_optionally_discards_reviews()
     {
         Mailbox.Clear();

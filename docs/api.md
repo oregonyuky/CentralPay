@@ -66,10 +66,17 @@ Listas: `{ items, page, pageSize, totalItems, totalPages }`; `pageSize` padrão 
 | GET | /documents/{id}/download | Download autorizado (`attachment`, `nosniff`) |
 | DELETE | /documents/{id} | Bloqueado se for comprovante de quitação ativa |
 | GET, POST | /recurrences · GET, PATCH /recurrences/{id} · POST pause/resume | |
-| GET, POST | /imports | Fila / upload multipart `file` |
+| GET, POST | /imports | Fila (inclui `source`, `sender`, `receivedAt` para anexos do Gmail) / upload multipart `file` |
 | GET | /imports/{id} | Detalhe, rascunho e previsões para associação |
 | POST | /imports/{id}/confirm | Campos + `forecastInvoiceId?` + `acknowledgeDuplicates` |
 | POST | /imports/{id}/discard | Remove rascunho e arquivo |
+| GET | /integrations | Estado do Gmail (status, conta mascarada, última sincronização, contagens, regras). Nunca traz tokens |
+| POST | /integrations/gmail/connect | Gera `state` + PKCE e devolve `{authorizationUrl}` |
+| GET | /integrations/gmail/callback?state&code&error | Retorno do Google (navegação de topo): troca o código e **redireciona** para `/app/integracoes?gmail=conectado` ou `?gmail=erro&motivo=CODIGO` |
+| PATCH | /integrations/{id} | `{syncEnabled?, initialDays? (1–365)}` |
+| POST, PATCH, DELETE | /integrations/{id}/rules · /integrations/{id}/rules/{ruleId} | `{senderPattern, supplierId, subjectTerms?, active?}`; duplicata → 409 `REGRA_DUPLICADA` |
+| POST | /integrations/{id}/sync | 202; enfileira `email.sync`. 409 `INTEGRACAO_INATIVA` / `SEM_REGRAS` |
+| POST | /integrations/{id}/disconnect | `{discardPendingImports}`; revoga no Google, apaga o token, cancela sincronizações pendentes |
 | GET | /dashboard?month&residenceId&categoryId&supplierId | Totais RN-09, vencidas, próximos 7 dias, categorias, 6 meses, previsões |
 | GET | /calendar?month&residenceId | Vencimentos por dia |
 | GET | /notifications?unreadOnly · POST /notifications/{id}/read · POST /notifications/read-all | |

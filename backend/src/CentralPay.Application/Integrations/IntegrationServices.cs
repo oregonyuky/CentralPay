@@ -402,7 +402,7 @@ public sealed class EmailSyncProcessor(
         }
         catch (EmailProviderException)
         {
-            integration.RecordSyncError("GMAIL_INDISPONIVEL", clock.UtcNow);
+            integration.RecordSyncError("GMAIL_INDISPONIVEL");
             await db.SaveChangesAsync(ct);
             throw; // o job tenta de novo com backoff
         }

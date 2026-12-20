@@ -2,7 +2,7 @@
 
 Aplicação web para centralizar contas domésticas (água, energia, aluguel, internet, condomínio etc.): cadastro manual e importação de documentos, recorrências, dashboard mensal, calendário de vencimentos, lembretes, exportação CSV e **registro manual de pagamento informado**.
 
-> **O MVP não movimenta dinheiro.** Pagamentos são feitos fora da aplicação (banco do titular) e registrados como “Pagamento informado”, nunca como “Confirmado pelo banco”. A leitura automática de PDFs enviados manualmente (fase 2, etapa 2) já sugere vencimento, valor e código na revisão, mas nada é confirmado sem o titular. Gmail, DDA, Open Finance e iniciação de pagamento são fases futuras e aparecem como indisponíveis na interface.
+> **O MVP não movimenta dinheiro.** Pagamentos são feitos fora da aplicação (banco do titular) e registrados como “Pagamento informado”, nunca como “Confirmado pelo banco”. Da fase 2 já existem a leitura automática de PDFs (sugere vencimento, valor e código na revisão) e a importação de faturas anexadas no Gmail, de remetentes que o titular cadastra. Nos dois casos nada é confirmado sem o titular. DDA, Open Finance e iniciação de pagamento são fases futuras e aparecem como indisponíveis na interface.
 >
 > “CentralPay” é um nome provisório. Requisitos: [`ERS_CentralPay_v1.0.md`](ERS_CentralPay_v1.0.md).
 
@@ -10,13 +10,14 @@ Aplicação web para centralizar contas domésticas (água, energia, aluguel, in
 
 | Parte | Situação |
 |---|---|
-| Frontend (Next.js) | Implementado. **Verificado** em 20/12/2026: `lint`, `typecheck`, 31 testes unitários (Vitest) e `next build` passando. |
+| Frontend (Next.js) | Implementado. **Verificado** em 20/12/2026: `lint`, `typecheck`, 36 testes unitários (Vitest) e `next build` passando. |
 | Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Verificado** em 20/12/2026: `dotnet restore` e `dotnet build -c Release` (avisos como erro) passando; `packages.lock.json` commitados. |
-| Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 67/67 unitários e 28/28 de integração passando. |
-| Migrations EF Core | `InitialCreate` gerada e commitada em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
-| E2E (Playwright) | **Executado** em 20/12/2026 (desktop e Pixel 7) contra API + worker + PostgreSQL 16 locais: 8 passando (2 ignorados de propósito). Cobre o fluxo do MVP, rotas privadas, a leitura automática de um PDF fictício e CT-26: sem rolagem horizontal de 360 a 1440 px e sem violações graves do axe (WCAG A/AA). |
+| Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 96/96 unitários e 54/54 de integração passando. |
+| Migrations EF Core | `InitialCreate` e `Phase2Integrations` (aditiva) geradas e commitadas em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
+| E2E (Playwright) | **Executado** em 20/12/2026 (desktop e Pixel 7) contra API + worker + PostgreSQL 16 locais: 10 passando (2 ignorados de propósito). Cobre o fluxo do MVP, rotas privadas, a leitura automática de um PDF fictício, o Gmail com caixa simulada (conectar → remetente → sincronizar → revisar → desconectar) e CT-26: sem rolagem horizontal de 360 a 1440 px e sem violações graves do axe (WCAG A/AA). |
 | Docker Compose / CI | Escritos, não executados aqui (sem daemon Docker no ambiente de geração). |
 | Leitura automática de faturas (fase 2, etapa 2) | Implementada para PDFs com texto: job `import.extract`, sugestões na revisão com origem e confiança, botão “Ler o documento de novo”. **Verificado** com testes unitários, de integração e um upload real no navegador. OCR de imagens/PDFs escaneados está desligado por padrão e não foi testado (ver abaixo). |
+| Importação pelo Gmail (fase 2) | Implementada: OAuth com PKCE e escopo de leitura de mensagens, remetentes autorizados ligados a fornecedor, sincronização manual e periódica opt-in, uma importação por anexo, desconexão com revogação. **Verificada** com a caixa simulada (testes de integração, de componente e E2E). **A conexão com uma conta Google real não foi executada** aqui: exige um projeto no Google Cloud (ver abaixo). |
 
 A matriz [`docs/traceability.md`](docs/traceability.md) registra requisito por requisito o que foi implementado e com que evidência. Nada está marcado como “Testado” sem execução real.
 
@@ -109,10 +110,42 @@ Configuração (seção `Extraction` do `appsettings.json` do Worker, ou variáv
 
 Com OCR desligado, imagens e PDFs escaneados ficam em revisão com o aviso “sem texto legível” e são preenchidos manualmente.
 
+## Importação pelo Gmail (fase 2)
+
+Em **Integrações**, o titular conecta o Gmail, cadastra os remetentes das faturas (um endereço, como `faturas@empresa.com.br`, ou um domínio inteiro, como `@empresa.com.br`), liga cada um a um fornecedor e escolhe entre sincronizar quando quiser ou a cada 6 horas. Cada anexo PDF/PNG/JPG desses remetentes vira uma importação em **Importações**, já com fornecedor e categoria e passando pela leitura automática. Nada vira conta sem revisão. Só o anexo, o remetente e a data são guardados; o texto do e-mail não. Decisões e limites em [ADR-0011](docs/decisions/0011-importacao-pelo-gmail.md).
+
+**Sem configurar nada (desenvolvimento):** `appsettings.Development.json` da API e do worker usa `Gmail:Mode=Fake`, uma caixa simulada com uma fatura fictícia de `faturas@agua-ficticia.example` (R$ 98,76) e uma propaganda que não deve ser importada. O botão "Conectar Gmail" volta direto como se você tivesse autorizado. Esse modo é recusado fora de Development.
+
+**Com uma conta Google real:**
+
+1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto e ative a **Gmail API**.
+2. Em *Google Auth Platform → Público-alvo*, mantenha **Testing** e adicione o seu e-mail em *Usuários de teste*. Em *Acesso a dados*, adicione os escopos `openid`, `email` e `https://www.googleapis.com/auth/gmail.messages.readonly` (leitura de mensagens; o Google exibe "Ler seus e-mails").
+3. Em *Clientes*, crie um **ID do cliente OAuth** do tipo *Aplicativo da Web* com o URI de redirecionamento autorizado `http://localhost:3000/api/v1/integrations/gmail/callback` (em produção, `https://SEU_DOMINIO/api/v1/integrations/gmail/callback`; é a origem do **frontend**, que encaminha `/api/v1` para a API).
+4. Configure a API e o worker com variáveis de ambiente (nunca no git):
+
+   ```bash
+   export Gmail__Mode=Google
+   export Gmail__ClientId="SEU_CLIENT_ID.apps.googleusercontent.com"
+   export Gmail__ClientSecret="SEU_CLIENT_SECRET"
+   export Gmail__RedirectUri="http://localhost:3000/api/v1/integrations/gmail/callback"
+   ```
+
+   O worker só precisa de `ClientId` e `ClientSecret` (para renovar o acesso). Em Development, defina `Gmail__Mode=Google` para sair da caixa simulada.
+
+| Chave (`Gmail:`) | Padrão | Uso |
+|---|---|---|
+| `Mode` | `Google` (`Fake` em Development) | `Fake` só é aceito em Development. |
+| `Scopes` | `openid email https://www.googleapis.com/auth/gmail.messages.readonly` | Não amplie sem necessidade. |
+| `MaxMessagesPerSync` | 50 | Teto de mensagens lidas por execução. |
+| `SyncIntervalHours` | 6 | Intervalo da sincronização periódica (quando o titular liga). |
+| `TimeoutSeconds` | 30 | Tempo máximo por chamada ao Google. |
+
+Em modo *Testing*, o Google expira a autorização depois de 7 dias; aí a tela pede "Reconectar Gmail". Para abrir a instalação a outras pessoas, o app precisa passar pela verificação do Google: o escopo é restrito e exige avaliação de segurança, porque os anexos ficam guardados no servidor.
+
 ## Segurança e privacidade (resumo)
 
-Isolamento por titular em três camadas (consulta explícita, filtro global do EF e FKs compostas `(id, owner_user_id)` no banco); sessão por cookie HttpOnly com ticket no servidor (logout invalida); CSRF por token em cabeçalho; rate limit de login/recuperação; códigos de pagamento criptografados (Data Protection, chaves fora do banco), mascarados e revelados só por ação consciente com auditoria; uploads com validação de assinatura, tamanho e armazenamento privado; CSV com neutralização de fórmulas; logs sem dados sensíveis. Detalhes em [`docs/security.md`](docs/security.md).
+Isolamento por titular em três camadas (consulta explícita, filtro global do EF e FKs compostas `(id, owner_user_id)` no banco); sessão por cookie HttpOnly com ticket no servidor (logout invalida); CSRF por token em cabeçalho; rate limit de login/recuperação; códigos de pagamento criptografados (Data Protection, chaves fora do banco), mascarados e revelados só por ação consciente com auditoria; uploads com validação de assinatura, tamanho e armazenamento privado; CSV com neutralização de fórmulas; logs sem dados sensíveis; token do Gmail cifrado em propósito próprio, revogado ao desconectar ou excluir a conta e fora da exportação. Detalhes em [`docs/security.md`](docs/security.md).
 
 ## Fora do escopo do MVP
 
-Pagamento real, carteira, custódia, captura de senhas bancárias, scraping de portais, importação por Gmail (fase 2, próximas etapas), DDA/Open Finance (fases 3–4), compartilhamento de residência e pagamentos parciais.
+Pagamento real, carteira, custódia, captura de senhas bancárias, scraping de portais, outros provedores de e-mail além do Gmail, DDA/Open Finance (fases 3–4), compartilhamento de residência e pagamentos parciais.

@@ -38,14 +38,11 @@ export function GmailCard({ returnStatus, returnReason }: { returnStatus?: strin
   const toast = useToast();
   // Depois de "Sincronizar agora": consulta até o worker registrar a nova sincronização (ele roda a cada ~15 s).
   const [syncFrom, setSyncFrom] = useState<{ lastSyncAt: string | null } | null>(null);
-  const integrations = useIntegrations({
-    pollWhile: (list) => {
-      const g = list?.find((i) => i.type === "GMAIL");
-      return syncFrom !== null && g?.status === "ATIVA" && g.lastSyncAt === syncFrom.lastSyncAt;
-    },
-  });
+  // Termina quando há nova sincronização, um erro novo ou a conexão deixa de estar ativa.
+  const running = (g: Integration | undefined) => syncFrom !== null && g?.status === "ATIVA" && g.lastSyncAt === syncFrom.lastSyncAt && !g.lastErrorCode;
+  const integrations = useIntegrations({ pollWhile: (list) => running(list?.find((i) => i.type === "GMAIL")) });
   const gmail = integrations.data?.find((i) => i.type === "GMAIL");
-  const polling = syncFrom !== null && gmail?.status === "ATIVA" && gmail.lastSyncAt === syncFrom.lastSyncAt;
+  const polling = running(gmail);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const [discard, setDiscard] = useState(false);
 

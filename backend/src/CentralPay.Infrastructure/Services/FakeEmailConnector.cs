@@ -42,6 +42,9 @@ public sealed partial class FakeEmailConnector : IEmailConnector
     /// <summary>Quando verdadeiro, qualquer refresh token é tratado como revogado (simula invalid_grant).</summary>
     public bool RevokeAll { get; set; }
 
+    /// <summary>Simula o Gmail fora do ar na busca (erro transitório, sujeito a nova tentativa).</summary>
+    public bool FailSearch { get; set; }
+
     public IReadOnlyCollection<string> Queries => _queries.ToArray();
 
     public IReadOnlyCollection<string> RevokedTokens => _revoked.ToArray();
@@ -54,6 +57,7 @@ public sealed partial class FakeEmailConnector : IEmailConnector
         _queries.Clear();
         _revoked.Clear();
         RevokeAll = false;
+        FailSearch = false;
     }
 
     public Uri BuildAuthorizationUrl(string state, string codeChallenge) =>
@@ -84,6 +88,11 @@ public sealed partial class FakeEmailConnector : IEmailConnector
     public Task<IReadOnlyList<string>> SearchAsync(string accessToken, string query, int max, CancellationToken ct)
     {
         _queries.Enqueue(query);
+        if (FailSearch)
+        {
+            throw new EmailProviderException("Gmail simulado indisponível.");
+        }
+
         var after = AfterRegex().Match(query) is { Success: true } m
             ? DateTimeOffset.ParseExact(m.Groups[1].Value, "yyyy/MM/dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)
             : DateTimeOffset.MinValue;

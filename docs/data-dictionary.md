@@ -16,7 +16,9 @@ Convenções (ERS 10.1): nomes snake_case; UUID v7 como chave; `owner_user_id` o
 | `payment_records` | invoice_id, amount, paid_on, method, evidence_document_id, origin (MANUAL/PROVIDER), state (ACTIVE/REVERSED), declared_by, reversed_at, reversal_reason | **único parcial: um ACTIVE por fatura**; valor > 0 |
 | `invoice_events` | invoice_id, actor_type, actor_id, event_type, reason, metadata (jsonb redigido), occurred_at | append-only lógico |
 | `documents` | invoice_id, import_id, original_name, storage_key (único, aleatório), mime_type, size_bytes, sha256, purpose (INVOICE/RECEIPT), scan_state, deletion_at | índice (titular, sha256, finalidade) para deduplicação **somente dentro do titular** |
-| `imports` | source, status, external_message_id, external_attachment_id, source_scope, sha256, error_code, invoice_id, document_id, extracted_fields (jsonb, fase 2) | único parcial de identidade externa |
+| `imports` | source, status, external_message_id, external_attachment_id, source_scope, sha256, error_code, invoice_id, document_id, extracted_fields (jsonb, fase 2), integration_id, external_sender, external_received_at (Gmail) | único parcial de identidade externa |
+| `integrations` | type (GMAIL), status (PENDENTE/ATIVA/REQUER_RECONEXAO/DESCONECTADA), account_reference (mascarada), encrypted_tokens (refresh token cifrado), scopes, consent_at, disconnected_at, last_sync_at, synced_through (cursor), last_error_code, sync_enabled, initial_days, pending_state_hash, pending_verifier (cifrado), pending_expires_at | único (titular, tipo); único parcial em pending_state_hash |
+| `integration_rules` | integration_id, sender_pattern (endereço ou `@domínio`), subject_terms, supplier_id, active | único (integração, remetente, termos); FKs compostas com o titular |
 | `notifications` | invoice_id, kind, title, message, scheduled_for, read_at, delivered_at, dedupe_key | único (titular, dedupe_key) |
 | `notification_preferences` | days_before (int[]), in_app_enabled, email_enabled | único por titular |
 | `privacy_requests` | type (EXPORT/DELETE), status, requested_at, resolved_at, reason_code, result_storage_key, result_expires_at | — |

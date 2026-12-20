@@ -124,10 +124,10 @@ public sealed class Integration : OwnedEntity
         LastErrorCode = null;
     }
 
-    public void RecordSyncError(string errorCode, DateTimeOffset at)
+    /// <summary>Falha transitória: guarda o motivo; cursor e última sincronização bem-sucedida não mudam.</summary>
+    public void RecordSyncError(string errorCode)
     {
         LastErrorCode = errorCode;
-        LastSyncAt = at;
     }
 
     public void Configure(bool? syncEnabled, int? initialDays)
