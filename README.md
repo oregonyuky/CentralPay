@@ -14,7 +14,7 @@ Aplicação web para centralizar contas domésticas (água, energia, aluguel, in
 | Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Verificado** em 20/12/2026: `dotnet restore` e `dotnet build -c Release` (avisos como erro) passando; `packages.lock.json` commitados. |
 | Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 67/67 unitários e 28/28 de integração passando. |
 | Migrations EF Core | `InitialCreate` gerada e commitada em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
-| E2E (Playwright) | Escrito (`frontend/tests/e2e`), não executado (depende do backend). |
+| E2E (Playwright) | **Executado** em 20/12/2026 (desktop e Pixel 7) contra API + worker + PostgreSQL 16 locais: 6/6 passando, duas rodadas. Cobre o fluxo do MVP, rotas privadas e a leitura automática de um PDF fictício. |
 | Docker Compose / CI | Escritos, não executados aqui (sem daemon Docker no ambiente de geração). |
 | Leitura automática de faturas (fase 2, etapa 2) | Implementada para PDFs com texto: job `import.extract`, sugestões na revisão com origem e confiança, botão “Ler o documento de novo”. **Verificado** com testes unitários, de integração e um upload real no navegador. OCR de imagens/PDFs escaneados está desligado por padrão e não foi testado (ver abaixo). |
 
@@ -92,7 +92,7 @@ Serviços: frontend `http://localhost:3000`, API `http://localhost:5080`, Mailpi
 | Build frontend | `npm run build` |
 | Build backend (avisos = erro) | `cd backend && dotnet build -c Release` |
 | Testes backend | `dotnet test` |
-| E2E | API + frontend rodando, depois `cd frontend && npx playwright test` |
+| E2E | API, **worker** e frontend rodando, depois `cd frontend && npx playwright test`. Se o Chromium baixado não bater com a versão do Playwright, aponte outro com `PLAYWRIGHT_CHROME_PATH=/caminho/do/chrome`. |
 
 ## Leitura automática de faturas (fase 2, etapa 2)
 
