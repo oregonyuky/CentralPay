@@ -1,6 +1,6 @@
 # Matriz de rastreabilidade
 
-Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento, Implementado, Testado, Bloqueado, Futuro. **“Testado” só com execução real.** Em 20/12/2026 o backend foi restaurado (NuGet), a migration `InitialCreate` gerada e `dotnet build -c Release` passou sem avisos; `dotnet test` contra PostgreSQL 16 local: **67/67 unitários e 28/28 de integração passando** (inclui a etapa 2 da fase 2, leitura automática de faturas). CT-01 passou depois que a validade do token de recuperação passou a seguir o `IClock` da aplicação (`ClockTokenProvider`). Os 31 testes do frontend (Vitest), lint, typecheck e build do Next passaram em 20/12/2026. E2E Playwright executado em 20/12/2026 (desktop e mobile, API + worker + PostgreSQL 16 locais): 6/6 passando, inclusive `import-extraction.spec.ts`. Docker Compose e CI ainda não foram executados.
+Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento, Implementado, Testado, Bloqueado, Futuro. **“Testado” só com execução real.** Em 20/12/2026 o backend foi restaurado (NuGet), a migration `InitialCreate` gerada e `dotnet build -c Release` passou sem avisos; `dotnet test` contra PostgreSQL 16 local: **67/67 unitários e 28/28 de integração passando** (inclui a etapa 2 da fase 2, leitura automática de faturas). CT-01 passou depois que a validade do token de recuperação passou a seguir o `IClock` da aplicação (`ClockTokenProvider`). Os 31 testes do frontend (Vitest), lint, typecheck e build do Next passaram em 20/12/2026. E2E Playwright executado em 20/12/2026 (desktop e mobile, API + worker + PostgreSQL 16 locais): 8 passando e 2 ignorados de propósito (a verificação de CT-26 roda só no projeto desktop, que já varia as larguras), inclusive `import-extraction.spec.ts` e `responsive-a11y.spec.ts`. Docker Compose e CI ainda não foram executados.
 
 ## Requisitos funcionais
 
@@ -114,8 +114,8 @@ Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento,
 | RNF-06 | Privacidade | Sem CPF/endereço obrigatório; referências mascaradas | — | Implementado |  |
 | RNF-07 | Privacidade | Data Protection, logs redigidos | CT-13 | Testado | Tokens OAuth: fase 2. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RNF-08 | LGPD | Aviso, aceite, exportação/exclusão | CT-20 | Testado | Validação jurídica pendente. `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
-| RNF-09 | Usabilidade | pt-BR, BRL, responsivo 360–1440 px | CT-26 | Implementado | Layout responsivo construído; revisão visual em navegador não realizada. |
-| RNF-10 | Acessibilidade | Labels, teclado, foco, status textual | CT-26, unit | Implementado | StateBadge testado; auditoria WCAG pendente. |
+| RNF-09 | Usabilidade | pt-BR, BRL, responsivo 360–1440 px | CT-26 · responsive-a11y.spec.ts | Testado | 20/12/2026: 21 telas em 360, 768, 1024 e 1440 px revisadas por captura e sem rolagem horizontal; corrigidos tabela de contas (768–1279 px), cartões com nomes longos e formulário de revisão em meia tela. Verificação automática no E2E (`responsive-a11y.spec.ts`): passou. Campos de data nativos aparecem no formato do idioma do navegador. |
+| RNF-10 | Acessibilidade | Labels, teclado, foco, status textual | CT-26, unit · responsive-a11y.spec.ts | Implementado | 20/12/2026: axe (WCAG 2.0/2.1/2.2 A e AA) sem violações graves ou críticas nas 21 telas e 4 larguras; navegação por Tab com link “Pular para o conteúdo” e foco visível. Corrigidos: menu da conta sem nome no celular, gráficos ocultos mas focáveis, calendário com papel de grade incompleto, nomes de botões sem o texto visível, “Não lida” não anunciado. Falta revisão manual com leitor de tela e zoom de 200%. |
 | RNF-11 | Desempenho | Índices, paginação, agregações | CT-27 | Pendente | Teste de carga não executado. |
 | RNF-12 | Desempenho | Paginação 20/100, índices, sem N+1 (NameLookup) | CT-04 | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RNF-13 | Resiliência | Fila persistente, retry limitado, backoff, lease | teste integração | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
@@ -134,6 +134,6 @@ Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento,
 1. ~~Restaurar pacotes, commitar `packages.lock.json` e a migration `InitialCreate`~~ (feito em 20/12/2026).
 2. ~~`dotnet build -c Release` e correção dos erros de compilação~~ (feito em 20/12/2026).
 3. ~~Resolver a verificação de token expirado em CT-01~~ (feito em 20/12/2026: o token de recuperação passou a usar o `IClock`; CT-01 passa).
-4. ~~Subir API + frontend e executar o E2E Playwright (desktop e mobile)~~ (feito em 20/12/2026: 6/6). Falta a revisão visual 360 px / desktop (CT-26).
+4. ~~Subir API + frontend e executar o E2E Playwright (desktop e mobile)~~ (feito em 20/12/2026: 6/6). Revisão visual e automática de acessibilidade (CT-26) feita em 20/12/2026; falta só a revisão com leitor de tela e zoom de 200%.
 5. Teste de carga (CT-27) e de restauração de backup (CT-28).
 6. Fase 2: o responsável autorizou em 20/12/2026 começar pela etapa 2 (leitura automática no upload manual), já implementada. Pendente: testar OCR num host com tesseract, testes para PDF protegido e limite de páginas, e as etapas de Gmail.

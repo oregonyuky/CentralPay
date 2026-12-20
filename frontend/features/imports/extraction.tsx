@@ -87,15 +87,15 @@ export function ExtractionPanel({
   }
 
   return (
-    <section aria-labelledby="extraction-title" className="rounded-lg border border-line bg-slate-50 p-3 text-sm">
+    <section aria-labelledby="extraction-title" className="@container rounded-lg border border-line bg-slate-50 p-3 text-sm">
       <h3 id="extraction-title" className="font-semibold">
         Sugestões lidas do documento{extraction.usedOcr ? " (via OCR)" : ""}
       </h3>
       <p className="mb-2 text-xs text-muted">Já preenchidas no formulário quando o campo estava vazio. Confira cada uma antes de confirmar.</p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+      <dl className="grid grid-cols-1 gap-y-2 @md:grid-cols-[auto_1fr] @md:gap-x-3 @md:gap-y-1.5">
         {extraction.fields.map((f) => (
           <div key={f.name} className="contents">
-            <dt className="text-muted">{fieldLabels[f.name] ?? f.name}</dt>
+            <dt className="text-xs text-muted @md:text-sm">{fieldLabels[f.name] ?? f.name}</dt>
             <dd className="flex flex-wrap items-center gap-2">
               <span className="font-medium tabular-nums">{formatExtractedValue(f)}</span>
               <span

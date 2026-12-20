@@ -205,7 +205,7 @@ export function TextAreaField({ label, error, hint, required, className, ...rest
 }
 
 export function Card({ children, className, as: Tag = "section" }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" }) {
-  return <Tag className={cx("rounded-xl border border-line bg-white p-4 shadow-sm sm:p-5", className)}>{children}</Tag>;
+  return <Tag className={cx("min-w-0 rounded-xl border border-line bg-white p-4 shadow-sm sm:p-5", className)}>{children}</Tag>;
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {

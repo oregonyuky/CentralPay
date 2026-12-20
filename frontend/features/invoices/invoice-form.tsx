@@ -159,7 +159,7 @@ export function InvoiceForm({ id, initial, error, onSubmit, existingCodes, curre
   const generalErrors = error && error.code === "VALIDACAO" ? Object.entries(error.fieldErrors) : [];
 
   return (
-    <form id={id} onSubmit={submit} className="flex flex-col gap-5" noValidate>
+    <form id={id} onSubmit={submit} className="@container flex flex-col gap-5" noValidate>
       {error && error.code !== "VALIDACAO" && Object.keys(error.fieldErrors).length === 0 && <Alert tone="danger">{error.message}</Alert>}
       {generalErrors.length > 0 && (
         <Alert tone="danger" title="Revise os campos">
@@ -207,7 +207,7 @@ export function InvoiceForm({ id, initial, error, onSubmit, existingCodes, curre
         <InputField label="Descrição" value={v.description} onChange={(e) => set("description", e.target.value)} error={fe("description")} maxLength={200} required />
       </fieldset>
 
-      <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <fieldset className="grid gap-4 @sm:grid-cols-2 @2xl:grid-cols-4">
         <legend className="mb-2 text-sm font-semibold text-muted">Valores e datas</legend>
         <InputField
           label="Valor (R$)"

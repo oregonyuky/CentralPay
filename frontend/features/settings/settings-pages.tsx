@@ -66,7 +66,12 @@ export function NotificationsPage() {
               <li key={n.id} className={cx("flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-sm", !n.readAt && "bg-brand-50/50")}>
                 <span className="min-w-0">
                   <span className="flex items-center gap-2">
-                    {!n.readAt && <span className="h-2 w-2 rounded-full bg-brand-600" aria-label="Não lida" />}
+                    {!n.readAt && (
+                      <>
+                        <span className="h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
+                        <span className="sr-only">Não lida:</span>
+                      </>
+                    )}
                     <span className={cx("font-semibold", n.kind === "ATRASO" && "text-danger")}>{n.title}</span>
                     <span className="text-xs text-muted">{kindLabels[n.kind]}</span>
                   </span>
@@ -177,25 +182,40 @@ export function ReportsPage() {
 export function IntegrationsPage() {
   const items = [
     { name: "Gmail", phase: "Fase 2", text: "Importar faturas de remetentes autorizados via OAuth, com escopo mínimo." },
-    { name: "Extração automática (OCR)", phase: "Fase 2", text: "Sugerir campos a partir de PDFs e imagens, sempre com revisão." },
+    {
+      name: "Leitura automática de faturas",
+      phase: "Fase 2",
+      available: true,
+      text: "Ao importar um PDF, vencimento, valor e código de pagamento são sugeridos na revisão. Imagens e PDFs escaneados dependem do OCR, opcional no servidor.",
+    },
     { name: "DDA e APIs de fornecedores", phase: "Fase 3", text: "Consulta de boletos registrados e faturas, quando contratualmente disponível." },
     { name: "Pagamento por parceiro autorizado", phase: "Fase 4", text: "Iniciação de pagamento com consentimento, homologação e aprovação explícita." },
   ];
   return (
     <div>
-      <PageHeader title="Integrações" description="Nenhuma integração externa está ativa nesta versão." />
-      <ul className="grid gap-3 md:grid-cols-2">
+      <PageHeader title="Integrações" description="Nenhuma conexão com serviços externos está ativa nesta versão." />
+      <ul className="grid gap-3 *:min-w-0 md:grid-cols-2">
         {items.map((i) => (
           <li key={i.name}>
             <Card as="article" className="h-full">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="font-semibold">{i.name}</h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">Indisponível · {i.phase}</span>
+                {i.available ? (
+                  <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">Disponível</span>
+                ) : (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">Indisponível · {i.phase}</span>
+                )}
               </div>
               <p className="mt-2 text-sm text-muted">{i.text}</p>
-              <Button variant="secondary" size="sm" className="mt-4" disabled title="Disponível em uma fase futura">
-                Conectar (indisponível)
-              </Button>
+              {i.available ? (
+                <Link href="/app/importacoes" className="mt-4 inline-block rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-canvas">
+                  Importar documento
+                </Link>
+              ) : (
+                <Button variant="secondary" size="sm" className="mt-4" disabled title="Disponível em uma fase futura">
+                  Conectar (indisponível)
+                </Button>
+              )}
             </Card>
           </li>
         ))}

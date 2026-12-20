@@ -42,7 +42,7 @@ export function CalendarPage() {
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-1" role="grid" aria-label={`Calendário de ${formatMonth(data.month)}`}>
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label={`Calendário de ${formatMonth(data.month)}`}>
             {cells.map((date, idx) => {
               if (!date) return <div key={`empty-${idx}`} aria-hidden="true" />;
               const day = byDate.get(date);
@@ -53,9 +53,7 @@ export function CalendarPage() {
                 <button
                   key={date}
                   type="button"
-                  role="gridcell"
-                  aria-selected={selected === date}
-                  aria-label={`${formatDate(date)}: ${count} conta(s)${overdue ? ", com atraso" : ""}`}
+                  aria-pressed={selected === date}
                   onClick={() => setSelected(date)}
                   className={cx(
                     "flex min-h-14 flex-col items-start rounded-lg border p-1.5 text-left text-xs sm:min-h-20",
@@ -64,8 +62,11 @@ export function CalendarPage() {
                   )}
                 >
                   <span className={cx("font-semibold", isToday && "rounded-full bg-brand-600 px-1.5 text-white")}>{Number(date.slice(8))}</span>
+                  <span className="sr-only">
+                    {` — ${formatDate(date)}${isToday ? ", hoje" : ""}: ${count} conta(s)${count > 0 ? `, ${formatMoney(day!.total)}` : ""}${overdue ? ", com atraso" : ""}`}
+                  </span>
                   {count > 0 && (
-                    <span className={cx("mt-auto hidden w-full truncate sm:block", overdue ? "font-semibold text-danger" : "text-muted")}>
+                    <span className={cx("mt-auto hidden w-full truncate sm:block", overdue ? "font-semibold text-danger" : "text-muted")} aria-hidden="true">
                       {count} · {formatMoney(day!.total)}
                     </span>
                   )}

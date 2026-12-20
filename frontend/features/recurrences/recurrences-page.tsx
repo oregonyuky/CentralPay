@@ -39,7 +39,7 @@ export function RecurrencesPage() {
       ) : recurrences.data.length === 0 ? (
         <EmptyState title="Nenhuma recorrência" description="Crie, por exemplo, o aluguel (valor fixo) ou a conta de energia (valor variável)." action={<Button onClick={() => setEditing("new")}>Criar recorrência</Button>} />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid gap-3 *:min-w-0 md:grid-cols-2">
           {recurrences.data.map((r) => (
             <li key={r.id}>
               <Card as="article">

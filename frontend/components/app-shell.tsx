@@ -206,7 +206,8 @@ function ProfileMenu({ name }: { name: string }) {
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white" aria-hidden="true">
           {name.trim().charAt(0).toUpperCase()}
         </span>
-        <span className="hidden max-w-32 truncate sm:inline">{name}</span>
+        <span className="sr-only">Menu da conta de </span>
+        <span className="sr-only max-w-32 truncate sm:not-sr-only sm:inline">{name}</span>
       </summary>
       <div className="absolute right-0 mt-1 w-48 rounded-lg border border-line bg-white p-1 shadow-lg">
         <Link href="/app/configuracoes" className="block rounded px-3 py-2 text-sm hover:bg-canvas">

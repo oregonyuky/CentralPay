@@ -56,7 +56,7 @@ export function ResidencesPage() {
       ) : residences.data.length === 0 ? (
         <EmptyState title="Nenhuma residência cadastrada" description="Cadastre a primeira para começar a registrar contas." action={<Button onClick={() => setEditing("new")}>Cadastrar residência</Button>} />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-3 *:min-w-0 sm:grid-cols-2 lg:grid-cols-3">
           {residences.data.map((r) => (
             <li key={r.id}>
               <Card as="article" className={r.isArchived ? "opacity-70" : undefined}>
@@ -318,7 +318,7 @@ export function SuppliersPage() {
           action={<Button onClick={() => setEditing("new")}>Cadastrar fornecedor</Button>}
         />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-3 *:min-w-0 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((s) => (
             <li key={s.id}>
               <Card as="article" className={s.isArchived ? "opacity-70" : undefined}>

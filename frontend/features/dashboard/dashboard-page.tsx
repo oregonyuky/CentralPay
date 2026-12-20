@@ -112,7 +112,7 @@ export function DashboardPage() {
             <>
               <div className="h-64" aria-hidden="true">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={categoryData} layout="vertical" margin={{ left: 8, right: 16 }}>
+                  <BarChart accessibilityLayer={false} data={categoryData} layout="vertical" margin={{ left: 8, right: 16 }}>
                     <CartesianGrid horizontal={false} stroke="#e5ebe8" />
                     <XAxis type="number" tickFormatter={(v: number) => brl(v)} tick={{ fontSize: 11 }} />
                     <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 12 }} />
@@ -160,7 +160,7 @@ export function DashboardPage() {
           <h2 className="mb-3 text-lg font-semibold">Últimos seis meses</h2>
           <div className="h-64" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={evolutionData} margin={{ left: 8, right: 8 }}>
+              <BarChart accessibilityLayer={false} data={evolutionData} margin={{ left: 8, right: 8 }}>
                 <CartesianGrid vertical={false} stroke="#e5ebe8" />
                 <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                 <YAxis tickFormatter={(v: number) => brl(v)} tick={{ fontSize: 11 }} width={80} />
@@ -205,8 +205,9 @@ export function DashboardPage() {
               {d.evolution.map((e) => (
                 <tr key={e.month}>
                   <th scope="row" className="py-1 text-left font-normal">
-                    <button type="button" onClick={() => setMonth(e.month)} className="underline-offset-2 hover:underline" aria-label={formatMonthTitle(e.month)}>
+                    <button type="button" onClick={() => setMonth(e.month)} className="underline-offset-2 hover:underline">
                       {formatMonthShort(e.month)}
+                      <span className="sr-only"> ({formatMonthTitle(e.month)})</span>
                     </button>
                   </th>
                   <td className="tabular py-1 pl-3 text-right">{formatMoney(e.total)}</td>
@@ -244,7 +245,7 @@ function DueList({ items, empty, danger }: { items: DueItem[]; empty: string; da
                 {formatDate(i.dueDate)} · {dueStatusLabels[i.dueStatus]}
               </span>
             </span>
-            <span className="tabular font-semibold">{formatMoney(i.amount)}</span>
+            <span className="tabular shrink-0 font-semibold">{formatMoney(i.amount)}</span>
           </Link>
         </li>
       ))}

@@ -391,7 +391,7 @@ function DocumentPreview({ documentId, mimeType, name }: { documentId: string; m
     return <img src={url} alt={`Documento ${name}`} className="max-h-[70vh] w-full rounded-lg border border-line object-contain" />;
   }
   return (
-    <object data={url} type="application/pdf" aria-label={`Documento ${name}`} className="h-[70vh] w-full rounded-lg border border-line">
+    <object data={url} type="application/pdf" aria-label={`Documento ${name}`} className="h-[45vh] min-h-64 w-full rounded-lg border border-line lg:h-[70vh]">
       <p className="p-4 text-sm">
         Seu navegador não exibe PDFs embutidos.{" "}
         <a href={url} download={name} className="font-medium text-brand-700 underline">

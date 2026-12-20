@@ -14,7 +14,7 @@ Aplicação web para centralizar contas domésticas (água, energia, aluguel, in
 | Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Verificado** em 20/12/2026: `dotnet restore` e `dotnet build -c Release` (avisos como erro) passando; `packages.lock.json` commitados. |
 | Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 67/67 unitários e 28/28 de integração passando. |
 | Migrations EF Core | `InitialCreate` gerada e commitada em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
-| E2E (Playwright) | **Executado** em 20/12/2026 (desktop e Pixel 7) contra API + worker + PostgreSQL 16 locais: 6/6 passando, duas rodadas. Cobre o fluxo do MVP, rotas privadas e a leitura automática de um PDF fictício. |
+| E2E (Playwright) | **Executado** em 20/12/2026 (desktop e Pixel 7) contra API + worker + PostgreSQL 16 locais: 8 passando (2 ignorados de propósito). Cobre o fluxo do MVP, rotas privadas, a leitura automática de um PDF fictício e CT-26: sem rolagem horizontal de 360 a 1440 px e sem violações graves do axe (WCAG A/AA). |
 | Docker Compose / CI | Escritos, não executados aqui (sem daemon Docker no ambiente de geração). |
 | Leitura automática de faturas (fase 2, etapa 2) | Implementada para PDFs com texto: job `import.extract`, sugestões na revisão com origem e confiança, botão “Ler o documento de novo”. **Verificado** com testes unitários, de integração e um upload real no navegador. OCR de imagens/PDFs escaneados está desligado por padrão e não foi testado (ver abaixo). |
 

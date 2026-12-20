@@ -236,7 +236,7 @@ export function InvoiceListPage() {
         <>
           <p className="mb-2 text-sm text-muted">{invoices.data.totalItems} conta(s)</p>
           {/* Desktop: tabela */}
-          <div className="hidden overflow-x-auto rounded-xl border border-line bg-white md:block">
+          <div className="relative hidden overflow-x-auto rounded-xl border border-line bg-white md:block">
             <table className="w-full text-sm">
               <caption className="sr-only">Lista de contas</caption>
               <thead className="bg-canvas text-left text-xs uppercase tracking-wide text-muted">
@@ -245,8 +245,8 @@ export function InvoiceListPage() {
                     <span className="sr-only">Selecionar</span>
                   </th>
                   <th scope="col" className="px-3 py-3">Fornecedor</th>
-                  <th scope="col" className="px-3 py-3">Categoria</th>
-                  <th scope="col" className="px-3 py-3">Competência</th>
+                  <th scope="col" className="hidden px-3 py-3 xl:table-cell">Categoria</th>
+                  <th scope="col" className="hidden px-3 py-3 xl:table-cell">Competência</th>
                   <th scope="col" className="px-3 py-3">Vencimento</th>
                   <th scope="col" className="px-3 py-3 text-right">Valor</th>
                   <th scope="col" className="px-3 py-3">Situação</th>
@@ -265,14 +265,18 @@ export function InvoiceListPage() {
                       <span className="font-medium">{i.supplierName ?? "—"}</span>
                       <span className="block max-w-56 truncate text-xs text-muted">{i.description}</span>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="hidden px-3 py-3 xl:table-cell">
                       <span className="flex items-center gap-2">
                         <span className="h-2.5 w-2.5 rounded-full" style={{ background: i.categoryColor ?? "#cbd5d1" }} aria-hidden="true" />
                         {i.categoryName ?? "—"}
                       </span>
                     </td>
-                    <td className="px-3 py-3">{formatMonthTitle(i.competence)}</td>
-                    <td className="tabular px-3 py-3">{formatDate(i.dueDate)}</td>
+                    <td className="hidden px-3 py-3 xl:table-cell">{formatMonthTitle(i.competence)}</td>
+                    <td className="tabular px-3 py-3">
+                      {formatDate(i.dueDate)}
+                      {/* Abaixo de 1280 px as colunas de categoria e competência saem; a competência vem aqui. */}
+                      <span className="block text-xs text-muted xl:hidden">{formatMonthTitle(i.competence)}</span>
+                    </td>
                     <td className="tabular px-3 py-3 text-right font-semibold">{formatMoney(i.amount)}</td>
                     <td className="px-3 py-3">
                       <StateBadge state={i.state} dueStatus={i.dueStatus} />
