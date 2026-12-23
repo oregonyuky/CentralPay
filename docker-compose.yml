@@ -14,6 +14,10 @@ x-backend-env: &backend-env
   Auth__SecureCookies: ${AUTH_SECURE_COOKIES:-false}
   Database__MigrateOnStartup: "false"
   ReverseProxy__TrustPrivateNetworks: "true"
+  Gmail__Mode: ${Gmail__Mode:-Google}
+  Gmail__ClientId: ${Gmail__ClientId:-}
+  Gmail__ClientSecret: ${Gmail__ClientSecret:-}
+  Gmail__RedirectUri: ${Gmail__RedirectUri:-}
 
 services:
   db:

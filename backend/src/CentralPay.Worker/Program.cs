@@ -7,6 +7,7 @@ using CentralPay.Infrastructure.Persistence;
 using Microsoft.Extensions.Options;
 
 var builder = Host.CreateApplicationBuilder(args);
+builder.Configuration.AddLocalDotEnv(builder.Environment);
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);
 

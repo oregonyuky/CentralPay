@@ -121,7 +121,9 @@ Em **Integrações**, o titular conecta o Gmail, cadastra os remetentes das fatu
 1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto e ative a **Gmail API**.
 2. Em *Google Auth Platform → Público-alvo*, mantenha **Testing** e adicione o seu e-mail em *Usuários de teste*. Em *Acesso a dados*, adicione os escopos `openid`, `email` e `https://www.googleapis.com/auth/gmail.messages.readonly` (leitura de mensagens; o Google exibe "Ler seus e-mails").
 3. Em *Clientes*, crie um **ID do cliente OAuth** do tipo *Aplicativo da Web* com o URI de redirecionamento autorizado `http://localhost:3000/api/v1/integrations/gmail/callback` (em produção, `https://SEU_DOMINIO/api/v1/integrations/gmail/callback`; é a origem do **frontend**, que encaminha `/api/v1` para a API).
-4. Guarde as credenciais fora do git. Em desenvolvimento, use *user-secrets*: a API e o worker compartilham o mesmo `secrets.json`, que fica no seu perfil, fora do repositório. Na pasta `backend`:
+4. Guarde as credenciais fora do git. O jeito mais simples em desenvolvimento: copie `.env.example` para `.env`, na raiz do repositório, e troque os valores de `Gmail__ClientId`, `Gmail__ClientSecret` e `Gmail__RedirectUri`. Em Development, a API e o worker leem o `.env`, e o Docker Compose também. O `.env` é ignorado pelo git. **Nunca coloque o segredo no `.env.example`**, porque ele vai para o repositório.
+
+   Outra opção é usar *user-secrets*: a API e o worker compartilham o mesmo `secrets.json`, que fica no seu perfil, fora do repositório. Na pasta `backend`:
 
    ```bash
    dotnet user-secrets set "Gmail:Mode" "Google" --project src/CentralPay.Api
