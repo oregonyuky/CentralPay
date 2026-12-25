@@ -110,6 +110,15 @@ Configuração (seção `Extraction` do `appsettings.json` do Worker, ou variáv
 
 Com OCR desligado, imagens e PDFs escaneados ficam em revisão com o aviso “sem texto legível” e são preenchidos manualmente.
 
+## Rodar no Windows com um clique
+
+Na raiz do projeto há dois atalhos:
+
+- **`iniciar.cmd`**: dois cliques sobem a API (porta 5080), o worker e o frontend (porta 3000), cada um na sua janela, já com `Development`. O script confere o `.env`, tenta ligar o PostgreSQL, espera a API responder e abre o navegador. Para baixar a versão nova antes (`git pull` + limpeza do cache do Next), rode no terminal `iniciar.cmd atualizar`.
+- **`parar.cmd`**: encerra tudo (processos nas portas 5080 e 3000, o worker e as janelas abertas pelo `iniciar`).
+
+Os scripts ficam em `scripts/iniciar.ps1` e `scripts/parar.ps1` e funcionam no PowerShell do Windows sem mudar a política de execução.
+
 ## Importação pelo Gmail (fase 2)
 
 Em **Integrações**, o titular conecta o Gmail, cadastra os remetentes das faturas (um endereço, como `faturas@empresa.com.br`, ou um domínio inteiro, como `@empresa.com.br`), liga cada um a um fornecedor e escolhe entre sincronizar quando quiser ou a cada 6 horas. Cada anexo PDF/PNG/JPG desses remetentes vira uma importação em **Importações**, já com fornecedor e categoria e passando pela leitura automática. Nada vira conta sem revisão. Só o anexo, o remetente e a data são guardados; o texto do e-mail não. Decisões e limites em [ADR-0011](docs/decisions/0011-importacao-pelo-gmail.md).
