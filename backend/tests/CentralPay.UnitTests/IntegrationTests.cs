@@ -106,4 +106,13 @@ public class IntegrationLifecycleTests
     [InlineData("a@gmail.com", "a•••@gmail.com")]
     [InlineData(null, null)]
     public void Masks_account(string? email, string? masked) => Assert.Equal(masked, Integration.MaskAddress(email));
+
+    [Fact]
+    public void Subject_terms_ignore_case_and_accents_and_report_what_failed()
+    {
+        var rule = new IntegrationRule(Guid.NewGuid(), Guid.NewGuid(), "financeiro@imobiliaria-ficticia.example", "Aluguél vencto", Guid.NewGuid());
+        Assert.Equal(RuleMatch.Ok, rule.Check("financeiro@imobiliaria-ficticia.example", "IMOBILIARIA - ALUGUEL VENCTO 08/12/2026"));
+        Assert.Equal(RuleMatch.Subject, rule.Check("financeiro@imobiliaria-ficticia.example", "IMOBILIARIA - CONDOMINIO"));
+        Assert.Equal(RuleMatch.Sender, rule.Check("central@imobiliaria-ficticia.example", "ALUGUEL VENCTO"));
+    }
 }

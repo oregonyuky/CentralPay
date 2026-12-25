@@ -253,6 +253,26 @@ export function GmailCard({ returnStatus, returnReason }: { returnStatus?: strin
 function SyncResult({ integration: g }: { integration: Integration }) {
   const messages = g.lastSyncMessages ?? 0;
   const imported = g.lastSyncImported ?? 0;
+  const found = g.lastSyncFound ?? 0;
+  const bySubject = g.lastSyncSubjectRejected ?? 0;
+  if (messages === 0 && found > 0) {
+    return (
+      <Alert tone="warn" title={`O Gmail encontrou ${found === 1 ? "1 e-mail" : `${found} e-mails`}, mas a regra recusou`}>
+        {bySubject > 0 ? (
+          <p>
+            {bySubject === found ? "Todos foram recusados" : `${bySubject} foram recusados`} pelos <strong>termos do assunto</strong> da regra. Todos os
+            termos precisam aparecer no assunto do e-mail (maiúsculas e acentos não importam). Edite a regra e apague os termos, ou use uma palavra
+            que sempre está no assunto, como “aluguel”; a regra corrigida busca o período de novo.
+          </p>
+        ) : (
+          <p>
+            O endereço de quem enviou não é exatamente o cadastrado. Abra um desses e-mails no Gmail e confira o remetente, ou cadastre o domínio
+            inteiro (ex.: @empresa.com.br).
+          </p>
+        )}
+      </Alert>
+    );
+  }
   if (messages === 0) {
     return (
       <Alert tone="warn" title="Nenhum e-mail encontrado na última sincronização">

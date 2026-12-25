@@ -1,7 +1,17 @@
+using System.Globalization;
 using System.Net.Mail;
+using System.Text;
 using CentralPay.Domain.Common;
 
 namespace CentralPay.Domain.Entities;
+
+/// <summary>Resultado da conferência de uma mensagem contra uma regra.</summary>
+public enum RuleMatch
+{
+    Ok,
+    Sender,
+    Subject,
+}
 
 public enum IntegrationType
 {
@@ -58,6 +68,12 @@ public sealed class Integration : OwnedEntity
 
     /// <summary>Até quando as mensagens já foram buscadas (início da última sincronização concluída).</summary>
     public DateTimeOffset? SyncedThrough { get; private set; }
+
+    /// <summary>Mensagens que a busca do Gmail devolveu na última sincronização bem-sucedida (antes da conferência das regras).</summary>
+    public int? LastSyncFound { get; private set; }
+
+    /// <summary>Das encontradas, quantas foram recusadas só pelos termos do assunto.</summary>
+    public int? LastSyncSubjectRejected { get; private set; }
 
     /// <summary>Mensagens dos remetentes cadastrados encontradas na última sincronização bem-sucedida.</summary>
     public int? LastSyncMessages { get; private set; }
@@ -123,8 +139,10 @@ public sealed class Integration : OwnedEntity
         RefreshToken = null;
     }
 
-    public void RecordSyncSuccess(DateTimeOffset startedAt, DateTimeOffset finishedAt, int messages = 0, int imported = 0)
+    public void RecordSyncSuccess(DateTimeOffset startedAt, DateTimeOffset finishedAt, int messages = 0, int imported = 0, int found = 0, int subjectRejected = 0)
     {
+        LastSyncFound = found;
+        LastSyncSubjectRejected = subjectRejected;
         SyncedThrough = startedAt;
         LastSyncAt = finishedAt;
         LastErrorCode = null;
@@ -257,11 +275,14 @@ public sealed class IntegrationRule : OwnedEntity
     }
 
     /// <summary>Confere o remetente e o assunto de uma mensagem. Comparação exata, sem subdomínios.</summary>
-    public bool Matches(string? fromAddress, string? subject)
+    public bool Matches(string? fromAddress, string? subject) => Check(fromAddress, subject) == RuleMatch.Ok;
+
+    /// <summary>Como <see cref="Matches"/>, mas diz o que falhou: remetente ou assunto.</summary>
+    public RuleMatch Check(string? fromAddress, string? subject)
     {
         if (!Active || string.IsNullOrWhiteSpace(fromAddress))
         {
-            return false;
+            return RuleMatch.Sender;
         }
 
         var from = fromAddress.Trim().ToLowerInvariant();
@@ -270,16 +291,34 @@ public sealed class IntegrationRule : OwnedEntity
             : string.Equals(from, SenderPattern, StringComparison.Ordinal);
         if (!senderOk)
         {
-            return false;
+            return RuleMatch.Sender;
         }
 
         if (SubjectTerms is null)
         {
-            return true;
+            return RuleMatch.Ok;
         }
 
-        var normalizedSubject = (subject ?? string.Empty).ToLowerInvariant();
-        return SubjectTerms.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(t => normalizedSubject.Contains(t, StringComparison.Ordinal));
+        // Sem diferença de maiúsculas nem de acentos: "Aluguél" encontra "ALUGUEL".
+        var normalizedSubject = Fold(subject ?? string.Empty);
+        return SubjectTerms.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(t => normalizedSubject.Contains(Fold(t), StringComparison.Ordinal))
+            ? RuleMatch.Ok
+            : RuleMatch.Subject;
+    }
+
+    private static string Fold(string value)
+    {
+        var decomposed = value.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            {
+                sb.Append(c);
+            }
+        }
+
+        return sb.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private static string NormalizeSender(string? value)

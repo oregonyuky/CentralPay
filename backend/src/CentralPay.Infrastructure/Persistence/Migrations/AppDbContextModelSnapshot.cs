@@ -423,6 +423,10 @@ namespace CentralPay.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_sync_at");
 
+                    b.Property<int?>("LastSyncFound")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_sync_found");
+
                     b.Property<int?>("LastSyncImported")
                         .HasColumnType("integer")
                         .HasColumnName("last_sync_imported");
@@ -430,6 +434,10 @@ namespace CentralPay.Infrastructure.Persistence.Migrations
                     b.Property<int?>("LastSyncMessages")
                         .HasColumnType("integer")
                         .HasColumnName("last_sync_messages");
+
+                    b.Property<int?>("LastSyncSubjectRejected")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_sync_subject_rejected");
 
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid")

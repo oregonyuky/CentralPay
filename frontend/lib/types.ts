@@ -361,6 +361,10 @@ export interface Integration {
   accountReference: string | null;
   consentAt: string | null;
   lastSyncAt: string | null;
+  /** Mensagens que a busca do Gmail devolveu (antes da conferência das regras). */
+  lastSyncFound: number | null;
+  /** Das encontradas, quantas foram recusadas só pelos termos do assunto. */
+  lastSyncSubjectRejected: number | null;
   /** E-mails dos remetentes cadastrados encontrados na última sincronização. */
   lastSyncMessages: number | null;
   /** Faturas novas criadas na última sincronização. */

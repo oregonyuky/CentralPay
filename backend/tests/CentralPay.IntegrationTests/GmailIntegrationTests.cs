@@ -288,6 +288,32 @@ public class GmailIntegrationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Subject_filter_rejections_are_reported_and_fixing_the_rule_imports()
+    {
+        // Caso real: remetente certo, mas o termo do assunto não aparece no assunto ("boleto" x "Sua fatura de dezembro").
+        Mailbox.Clear();
+        var s = await factory.RegisterAsync();
+        var setup = await Setup.CreateAsync(s, supplier: "Companhia de Água Fictícia", category: "Água");
+        Assert.Equal("/app/integracoes?gmail=conectado", await ConnectAsync(s));
+        var gmail = await GmailAsync(s);
+        gmail = await s.ReadAsync<IntegrationDto>(await s.PostAsync($"/api/v1/integrations/{gmail.Id}/rules", new { senderPattern = Sender, subjectTerms = "boleto", supplierId = setup.SupplierId }));
+        Mailbox.Add(Bill("subj-1", daysAgo: 10));
+
+        await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync");
+        await factory.Jobs.DrainAsync(Lease, default);
+        var first = await GmailAsync(s);
+        Assert.Equal((1, 1, 0, 0), (first.LastSyncFound, first.LastSyncSubjectRejected, first.LastSyncMessages, first.LastSyncImported));
+
+        // "Fatúra" com acento encontra "fatura": a regra corrigida busca de novo o período e importa.
+        await (await s.PatchAsync($"/api/v1/integrations/{gmail.Id}/rules/{gmail.Rules.Single().Id}", new { subjectTerms = "Fatúra" })).EnsureStatusAsync(HttpStatusCode.OK);
+        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(1);
+        await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync");
+        await factory.Jobs.DrainAsync(Lease, default);
+        var second = await GmailAsync(s);
+        Assert.Equal((1, 0, 1, 1), (second.LastSyncFound, second.LastSyncSubjectRejected, second.LastSyncMessages, second.LastSyncImported));
+    }
+
+    [Fact]
     public async Task Revoked_access_requires_reconnection_and_notifies()
     {
         Mailbox.Clear();

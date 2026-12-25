@@ -14,6 +14,8 @@ const base: Integration = {
   accountReference: null,
   consentAt: null,
   lastSyncAt: null,
+  lastSyncFound: null,
+  lastSyncSubjectRejected: null,
   lastSyncMessages: null,
   lastSyncImported: null,
   searchSince: null,
@@ -86,6 +88,12 @@ describe("GmailCard", () => {
     expect(screen.getByText(/a partir de 25\/09\/2026/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Buscar de novo nos últimos 90 dias" })).toBeInTheDocument();
     expect(screen.getByText(/clique no nome de quem enviou/)).toBeInTheDocument();
+  });
+
+  it("diz quando o assunto da regra recusou os e-mails encontrados", async () => {
+    renderWith({ ...base, id: "g1", status: "ATIVA", lastSyncAt: "2026-12-24T12:00:00Z", lastSyncFound: 12, lastSyncSubjectRejected: 12, lastSyncMessages: 0, lastSyncImported: 0 });
+    expect(await screen.findByText("O Gmail encontrou 12 e-mails, mas a regra recusou")).toBeInTheDocument();
+    expect(screen.getByText("termos do assunto")).toBeInTheDocument();
   });
 
   it("mostra quantas faturas novas chegaram", async () => {
