@@ -470,6 +470,15 @@ public sealed class EmailSyncProcessor(
         var rule = checks.FirstOrDefault(c => c.Result == RuleMatch.Ok).Rule;
         if (rule is null)
         {
+            if (checks.Any(c => c.Result == RuleMatch.Subject))
+            {
+                // Diagnóstico sem conteúdo: só o formato do assunto (vazio, ainda codificado ou texto), nunca o texto.
+                logger.LogInformation(
+                    "Gmail: mensagem recusada pelo assunto (assunto {Shape}, {Length} caractere(s)).",
+                    string.IsNullOrWhiteSpace(message.Subject) ? "vazio" : message.Subject.Contains("=?", StringComparison.Ordinal) ? "ainda codificado" : "em texto",
+                    message.Subject?.Length ?? 0);
+            }
+
             // Remetente certo e assunto errado é o caso que a pessoa consegue corrigir na regra.
             return (checks.Any(c => c.Result == RuleMatch.Subject) ? RuleMatch.Subject : RuleMatch.Sender, 0);
         }

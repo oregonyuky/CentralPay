@@ -199,4 +199,13 @@ public class GmailConnectorTests
         await connector.RevokeAsync("r-1", default);
         Assert.Equal("https://oauth2.googleapis.com/revoke", handler.Calls.Single().Request.RequestUri!.ToString());
     }
+
+    [Theory]
+    [InlineData("IMOBILIARIA SISTEMA - ALUGUEL VENCTO 08/12/2026", "IMOBILIARIA SISTEMA - ALUGUEL VENCTO 08/12/2026")]
+    [InlineData("=?UTF-8?B?SU1PQklMSUFSSUEgU0lTVEVNQSAtIEFMVUdVRUwgVkVOQ1RPIDA4LzEyLzIwMjY=?=", "IMOBILIARIA SISTEMA - ALUGUEL VENCTO 08/12/2026")]
+    [InlineData("=?ISO-8859-1?Q?IMOBILI=C1RIA_SISTEMA_-_ALUGUEL?=", "IMOBILIÁRIA SISTEMA - ALUGUEL")]
+    [InlineData("=?utf-8?q?Fatura_de?= =?utf-8?q?_=C3=A1gua?=", "Fatura de água")]
+    [InlineData("Aviso: =?UTF-8?B?QUxVR1VFTA==?= vence", "Aviso: ALUGUEL vence")]
+    [InlineData("=?x-desconhecido?B?QUxVR1VFTA==?=", "=?x-desconhecido?B?QUxVR1VFTA==?=")]
+    public void Decodes_encoded_subjects(string raw, string expected) => Assert.Equal(expected, GmailConnector.DecodeHeader(raw));
 }

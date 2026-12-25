@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Mail;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CentralPay.Application.Integrations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,7 +15,7 @@ namespace CentralPay.Infrastructure.Services;
 /// Conector do Gmail via REST (OAuth 2.0 com PKCE e API do Gmail v1). Só leitura: lista mensagens que
 /// atendem à busca, lê cabeçalhos mínimos e baixa anexos. Tokens e corpos de resposta nunca vão para o log.
 /// </summary>
-public sealed class GmailConnector(HttpClient http, IOptions<GmailOptions> options, ILogger<GmailConnector> logger) : IEmailConnector
+public sealed partial class GmailConnector(HttpClient http, IOptions<GmailOptions> options, ILogger<GmailConnector> logger) : IEmailConnector
 {
     private readonly GmailOptions _o = options.Value;
 
@@ -124,7 +126,8 @@ public sealed class GmailConnector(HttpClient http, IOptions<GmailOptions> optio
                     }
                     else if (string.Equals(name, "Subject", StringComparison.OrdinalIgnoreCase))
                     {
-                        subject = Str(h, "value");
+                        // A API pode devolver o assunto ainda codificado (RFC 2047, ex.: =?UTF-8?B?...?=).
+                        subject = DecodeHeader(Str(h, "value"));
                     }
                     else if (!sawGoogleAuth && string.Equals(name, "Authentication-Results", StringComparison.OrdinalIgnoreCase)
                         && Str(h, "value") is { } auth && auth.TrimStart().StartsWith("mx.google.com", StringComparison.OrdinalIgnoreCase))
@@ -282,6 +285,68 @@ public sealed class GmailConnector(HttpClient http, IOptions<GmailOptions> optio
 
     internal static bool DmarcFailed(string authenticationResults) =>
         System.Text.RegularExpressions.Regex.IsMatch(authenticationResults, @"(^|[;\s])dmarc\s*=\s*fail\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
+
+    /// <summary>
+    /// Decodifica "encoded-words" (RFC 2047) de um cabeçalho: =?charset?B?base64?= e =?charset?Q?texto?=.
+    /// Espaço entre duas palavras codificadas seguidas é descartado, como manda a RFC. Palavra inválida fica como veio.
+    /// </summary>
+    internal static string? DecodeHeader(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || !value.Contains("=?", StringComparison.Ordinal))
+        {
+            return value;
+        }
+
+        var joined = AdjacentEncodedWords().Replace(value, "$1$2");
+        return EncodedWord().Replace(joined, m =>
+        {
+            try
+            {
+                var encoding = Encoding.GetEncoding(m.Groups["charset"].Value.Split('*')[0]);
+                var text = m.Groups["text"].Value;
+                byte[] bytes;
+                if (m.Groups["enc"].Value is "B" or "b")
+                {
+                    bytes = Convert.FromBase64String(text);
+                }
+                else
+                {
+                    var buffer = new List<byte>(text.Length);
+                    for (var i = 0; i < text.Length; i++)
+                    {
+                        var c = text[i];
+                        if (c == '_')
+                        {
+                            buffer.Add((byte)' ');
+                        }
+                        else if (c == '=' && i + 2 < text.Length && byte.TryParse(text.AsSpan(i + 1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var b))
+                        {
+                            buffer.Add(b);
+                            i += 2;
+                        }
+                        else
+                        {
+                            buffer.Add((byte)c);
+                        }
+                    }
+
+                    bytes = [.. buffer];
+                }
+
+                return encoding.GetString(bytes);
+            }
+            catch (Exception ex) when (ex is ArgumentException or FormatException or NotSupportedException)
+            {
+                return m.Value;
+            }
+        });
+    }
+
+    [GeneratedRegex(@"=\?(?<charset>[^?\s]+)\?(?<enc>[BbQq])\?(?<text>[^?\s]*)\?=")]
+    private static partial Regex EncodedWord();
+
+    [GeneratedRegex(@"(\?=)\s+(=\?)")]
+    private static partial Regex AdjacentEncodedWords();
 
     internal static string? ParseAddress(string? header)
     {
