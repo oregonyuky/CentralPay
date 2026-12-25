@@ -410,6 +410,9 @@ public sealed class EmailSyncProcessor(
         try
         {
             var ids = await connector.SearchAsync(accessToken, EmailSync.BuildQuery(rules, since), Math.Max(1, gmailOptions.Value.MaxMessagesPerSync), ct);
+            logger.LogInformation(
+                "Gmail: a busca devolveu {Found} mensagem(ns) com anexo de {Rules} remetente(s) cadastrado(s), desde {Since:yyyy-MM-dd}.",
+                ids.Count, rules.Count, since);
             var scope = Import.ScopeFor(integrationId);
             foreach (var messageId in ids)
             {
