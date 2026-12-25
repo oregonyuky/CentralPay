@@ -220,7 +220,8 @@ public sealed class IntegrationService(
     }
 
     /// <summary>Sincronizar agora: enfileira email.sync e responde na hora (202).</summary>
-    public async Task<IntegrationDto> SyncNowAsync(Guid id, CancellationToken ct)
+    /// <param name="full">Busca de novo o período inicial inteiro, em vez de só os e-mails novos desde a última sincronização.</param>
+    public async Task<IntegrationDto> SyncNowAsync(Guid id, CancellationToken ct, bool full = false)
     {
         var integration = await LoadAsync(id, ct);
         if (integration.Status is not IntegrationStatus.ATIVA)
@@ -231,6 +232,12 @@ public sealed class IntegrationService(
         if (!await db.IntegrationRules.AnyAsync(r => r.IntegrationId == id && r.OwnerUserId == user.UserId && r.Active, ct))
         {
             throw new ConflictException("SEM_REGRAS", "Cadastre ao menos um remetente antes de sincronizar.");
+        }
+
+        if (full)
+        {
+            integration.ResetCursor();
+            await db.SaveChangesAsync(ct);
         }
 
         await EmailSync.EnqueueAsync(jobs, integration, $"manual:{Guid.CreateVersion7()}", clock.UtcNow, ct);

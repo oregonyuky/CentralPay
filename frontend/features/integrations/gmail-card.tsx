@@ -54,7 +54,8 @@ export function GmailCard({ returnStatus, returnReason }: { returnStatus?: strin
     onSuccess: (r) => window.location.assign(r.authorizationUrl),
   });
   const sync = useMutation({
-    mutationFn: (id: string) => api<Integration>(`/integrations/${id}/sync`, { method: "POST" }),
+    mutationFn: ({ id, full = false }: { id: string; full?: boolean }) =>
+      api<Integration>(`/integrations/${id}/sync${full ? "?full=true" : ""}`, { method: "POST" }),
     onSuccess: (data) => {
       refresh(data);
       toast("Sincronização iniciada. As faturas novas aparecem em Importações para revisão.");
@@ -189,7 +190,8 @@ export function GmailCard({ returnStatus, returnReason }: { returnStatus?: strin
               </span>
             </label>
             <SelectField
-              label="Na primeira leitura, buscar e-mails dos últimos"
+              label="Período de busca"
+              hint="Até onde voltar na primeira sincronização e no botão “Buscar de novo”. Mudar o período já refaz a busca."
               className="max-w-xs"
               value={String(gmail.initialDays)}
               disabled={patch.isPending}
@@ -198,8 +200,15 @@ export function GmailCard({ returnStatus, returnReason }: { returnStatus?: strin
             />
             {patch.isError && <p className="text-sm text-danger" role="alert">{errorText(patch.error)}</p>}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => sync.mutate(gmail.id!)} loading={sync.isPending || polling} disabled={!connected || activeRules === 0}>
+              <Button onClick={() => sync.mutate({ id: gmail.id! })} loading={sync.isPending || polling} disabled={!connected || activeRules === 0}>
                 {polling ? "Sincronizando…" : "Sincronizar agora"}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => sync.mutate({ id: gmail.id!, full: true })}
+                disabled={!connected || activeRules === 0 || sync.isPending || polling}
+              >
+                Buscar de novo nos últimos {gmail.initialDays} dias
               </Button>
               <Button variant="secondary" onClick={() => setDisconnectOpen(true)}>
                 Desconectar
@@ -247,14 +256,19 @@ function SyncResult({ integration: g }: { integration: Integration }) {
   if (messages === 0) {
     return (
       <Alert tone="warn" title="Nenhum e-mail encontrado na última sincronização">
-        <p>Nenhuma mensagem com anexo dos remetentes cadastrados{g.searchSince ? ` desde ${formatDate(g.searchSince.slice(0, 10))}` : ""}. Confira:</p>
+        <p>
+          Depois da primeira leitura, cada sincronização procura só e-mails novos
+          {g.searchSince ? ` (a próxima, a partir de ${formatDate(g.searchSince.slice(0, 10))})` : ""}. Para procurar também os antigos, até{" "}
+          {g.initialDays} dias atrás, use <strong>Buscar de novo nos últimos {g.initialDays} dias</strong>; o período vai até 365 dias. Se mesmo
+          assim nada chegar, confira:
+        </p>
         <ul className="mt-1 list-disc pl-5">
           <li>
             o endereço do remetente: abra o e-mail no Gmail e clique no nome de quem enviou. Esse endereço pode ser diferente do contato que aparece no
             texto. Se tiver dúvida, cadastre o domínio inteiro (ex.: @empresa.com.br);
           </li>
           <li>se a fatura vem anexada (PDF ou imagem); links para baixar não são seguidos;</li>
-          <li>o período de busca, logo abaixo.</li>
+          <li>se o e-mail está dentro do período de busca, logo abaixo.</li>
         </ul>
       </Alert>
     );

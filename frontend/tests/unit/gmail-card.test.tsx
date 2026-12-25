@@ -83,7 +83,8 @@ describe("GmailCard", () => {
   it("explica o que conferir quando a sincronização não encontra e-mails", async () => {
     renderWith({ ...base, id: "g1", status: "ATIVA", lastSyncAt: "2026-12-24T12:00:00Z", lastSyncMessages: 0, lastSyncImported: 0, searchSince: "2026-09-25T12:00:00Z" });
     expect(await screen.findByText("Nenhum e-mail encontrado na última sincronização")).toBeInTheDocument();
-    expect(screen.getByText(/desde 25\/09\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/a partir de 25\/09\/2026/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buscar de novo nos últimos 90 dias" })).toBeInTheDocument();
     expect(screen.getByText(/clique no nome de quem enviou/)).toBeInTheDocument();
   });
 

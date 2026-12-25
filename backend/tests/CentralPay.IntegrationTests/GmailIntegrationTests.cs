@@ -257,6 +257,37 @@ public class GmailIntegrationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Full_resync_searches_the_whole_initial_period_again()
+    {
+        // Uma sincronização já avançou o cursor; um e-mail antigo só aparece na busca completa.
+        Mailbox.Clear();
+        var s = await factory.RegisterAsync();
+        var (gmail, _) = await ConnectWithRuleAsync(s);
+        await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync");
+        await factory.Jobs.DrainAsync(Lease, default);
+        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(1);
+        Mailbox.Add(Bill("old-1", daysAgo: 40));
+
+        await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync");
+        await factory.Jobs.DrainAsync(Lease, default);
+        Assert.Empty(await ImportsOfAsync(s.UserId));
+
+        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(1);
+        var response = await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync?full=true");
+        await response.EnsureStatusAsync(HttpStatusCode.Accepted);
+        var accepted = await s.ReadAsync<IntegrationDto>(response);
+        Assert.Equal(factory.Clock.UtcNow.AddDays(-90), accepted.SearchSince);
+        await factory.Jobs.DrainAsync(Lease, default);
+        Assert.Single(await ImportsOfAsync(s.UserId));
+
+        // De novo completa: a identidade (mensagem, anexo) não deixa duplicar.
+        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(1);
+        await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync?full=true");
+        await factory.Jobs.DrainAsync(Lease, default);
+        Assert.Single(await ImportsOfAsync(s.UserId));
+    }
+
+    [Fact]
     public async Task Revoked_access_requires_reconnection_and_notifies()
     {
         Mailbox.Clear();

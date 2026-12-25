@@ -190,8 +190,8 @@ public static class DomainEndpoints
             TypedResults.Created($"/api/v1/integrations/{id}", await s.AddRuleAsync(id, r, ct)));
         one.MapPatch("/rules/{ruleId:guid}", (Guid id, Guid ruleId, RuleRequest r, IntegrationService s, CancellationToken ct) => s.UpdateRuleAsync(id, ruleId, r, ct));
         one.MapDelete("/rules/{ruleId:guid}", (Guid id, Guid ruleId, IntegrationService s, CancellationToken ct) => s.DeleteRuleAsync(id, ruleId, ct));
-        one.MapPost("/sync", async (Guid id, IntegrationService s, CancellationToken ct) =>
-            TypedResults.Accepted($"/api/v1/integrations/{id}", await s.SyncNowAsync(id, ct)));
+        one.MapPost("/sync", async (Guid id, bool? full, IntegrationService s, CancellationToken ct) =>
+            TypedResults.Accepted($"/api/v1/integrations/{id}", await s.SyncNowAsync(id, ct, full == true)));
         one.MapPost("/disconnect", (Guid id, DisconnectRequest? r, IntegrationService s, CancellationToken ct) =>
             s.DisconnectAsync(id, r ?? new DisconnectRequest(false), ct));
     }

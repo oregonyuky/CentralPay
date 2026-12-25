@@ -75,7 +75,7 @@ Listas: `{ items, page, pageSize, totalItems, totalPages }`; `pageSize` padrão 
 | GET | /integrations/gmail/callback?state&code&error | Retorno do Google (navegação de topo): troca o código e **redireciona** para `/app/integracoes?gmail=conectado` ou `?gmail=erro&motivo=CODIGO` |
 | PATCH | /integrations/{id} | `{syncEnabled?, initialDays? (1–365)}` |
 | POST, PATCH, DELETE | /integrations/{id}/rules · /integrations/{id}/rules/{ruleId} | `{senderPattern, supplierId, subjectTerms?, active?}`; duplicata → 409 `REGRA_DUPLICADA` |
-| POST | /integrations/{id}/sync | 202; enfileira `email.sync`. 409 `INTEGRACAO_INATIVA` / `SEM_REGRAS` |
+| POST | /integrations/{id}/sync | 202; enfileira `email.sync`. `?full=true` busca de novo o período inicial inteiro (sem duplicar). 409 `INTEGRACAO_INATIVA` / `SEM_REGRAS` |
 | POST | /integrations/{id}/disconnect | `{discardPendingImports}`; revoga no Google, apaga o token, cancela sincronizações pendentes |
 | GET | /dashboard?month&residenceId&categoryId&supplierId | Totais RN-09, vencidas, próximos 7 dias, categorias, 6 meses, previsões |
 | GET | /calendar?month&residenceId | Vencimentos por dia |
