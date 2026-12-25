@@ -26,6 +26,9 @@ public sealed record IntegrationDto(
     string? AccountReference,
     DateTimeOffset? ConsentAt,
     DateTimeOffset? LastSyncAt,
+    int? LastSyncMessages,
+    int? LastSyncImported,
+    DateTimeOffset? SearchSince,
     string? LastErrorCode,
     bool SyncEnabled,
     int InitialDays,
@@ -179,6 +182,7 @@ public sealed class IntegrationService(
         var rule = errors.Capture("senderPattern", () => new IntegrationRule(user.UserId, integration.Id, request.SenderPattern, request.SubjectTerms, request.SupplierId ?? Guid.Empty));
         errors.ThrowIfAny();
         db.IntegrationRules.Add(rule!);
+        integration.ResetCursor();
         await SaveRulesAsync(ct);
         return await MapAsync(integration, ct);
     }
@@ -196,6 +200,11 @@ public sealed class IntegrationService(
             return true;
         });
         errors.ThrowIfAny();
+        if (request.SenderPattern is not null || request.SubjectTerms is not null || request.Active == true)
+        {
+            integration.ResetCursor();
+        }
+
         await SaveRulesAsync(ct);
         return await MapAsync(integration, ct);
     }
@@ -280,7 +289,7 @@ public sealed class IntegrationService(
         var o = options.Value;
         if (i is null)
         {
-            return new IntegrationDto(null, IntegrationType.GMAIL, NotConnected, connector.IsConfigured, connector.IsFake, null, null, null, null, false, 90, o.SyncIntervalHours, 0, 0, []);
+            return new IntegrationDto(null, IntegrationType.GMAIL, NotConnected, connector.IsConfigured, connector.IsFake, null, null, null, null, null, null, null, false, 90, o.SyncIntervalHours, 0, 0, []);
         }
 
         var rules = await db.IntegrationRules.AsNoTracking()
@@ -304,6 +313,9 @@ public sealed class IntegrationService(
             i.AccountReference,
             i.ConsentAt,
             i.LastSyncAt,
+            i.LastSyncMessages,
+            i.LastSyncImported,
+            EmailSync.Since(i, clock.UtcNow),
             i.LastErrorCode,
             i.SyncEnabled,
             i.InitialDays,
@@ -323,6 +335,10 @@ public sealed class IntegrationService(
 /// <summary>Constantes e utilitários do job email.sync.</summary>
 public static class EmailSync
 {
+    /// <summary>Início da próxima busca: 1 dia antes da última sincronização (a identidade evita duplicata) ou o período inicial.</summary>
+    public static DateTimeOffset Since(Integration integration, DateTimeOffset now) =>
+        integration.SyncedThrough?.AddDays(-1) ?? now.AddDays(-integration.InitialDays);
+
     public static Task EnqueueAsync(IJobQueue jobs, Integration integration, string discriminator, DateTimeOffset now, CancellationToken ct) =>
         jobs.EnqueueAsync(Jobs.SyncEmail, new { integrationId = integration.Id, ownerUserId = integration.OwnerUserId }, $"email-sync:{integration.Id}:{discriminator}", now, ct);
 
@@ -367,9 +383,7 @@ public sealed class EmailSyncProcessor(
         var startedAt = clock.UtcNow;
         if (rules.Count == 0)
         {
-            integration.RecordSyncSuccess(integration.SyncedThrough ?? startedAt, startedAt);
-            await db.SaveChangesAsync(ct);
-            return 0;
+            return 0; // sem regras ativas não há o que buscar; o cursor não avança
         }
 
         string accessToken;
@@ -383,16 +397,18 @@ public sealed class EmailSyncProcessor(
             return 0;
         }
 
-        // Sobreposição de 1 dia com a sincronização anterior: a identidade (mensagem, anexo) evita duplicata.
-        var since = integration.SyncedThrough?.AddDays(-1) ?? startedAt.AddDays(-integration.InitialDays);
+        var since = EmailSync.Since(integration, startedAt);
         var created = 0;
+        var matched = 0;
         try
         {
             var ids = await connector.SearchAsync(accessToken, EmailSync.BuildQuery(rules, since), Math.Max(1, gmailOptions.Value.MaxMessagesPerSync), ct);
             var scope = Import.ScopeFor(integrationId);
             foreach (var messageId in ids)
             {
-                created += await ProcessMessageAsync(integration, rules, scope, accessToken, messageId, ct);
+                var (isMatch, count) = await ProcessMessageAsync(integration, rules, scope, accessToken, messageId, ct);
+                matched += isMatch ? 1 : 0;
+                created += count;
             }
         }
         catch (EmailAuthorizationException ex)
@@ -407,13 +423,13 @@ public sealed class EmailSyncProcessor(
             throw; // o job tenta de novo com backoff
         }
 
-        integration.RecordSyncSuccess(startedAt, clock.UtcNow);
+        integration.RecordSyncSuccess(startedAt, clock.UtcNow, matched, created);
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Sincronização do Gmail concluída: {Created} importação(ões) nova(s).", created);
+        logger.LogInformation("Sincronização do Gmail concluída: {Matched} e-mail(s) dos remetentes cadastrados, {Created} importação(ões) nova(s) (busca desde {Since:yyyy-MM-dd}).", matched, created, since);
         return created;
     }
 
-    private async Task<int> ProcessMessageAsync(Integration integration, List<IntegrationRule> rules, string scope, string accessToken, string messageId, CancellationToken ct)
+    private async Task<(bool Matched, int Created)> ProcessMessageAsync(Integration integration, List<IntegrationRule> rules, string scope, string accessToken, string messageId, CancellationToken ct)
     {
         var owner = integration.OwnerUserId;
         var known = await db.Imports.AsNoTracking()
@@ -426,7 +442,7 @@ public sealed class EmailSyncProcessor(
         var rule = rules.FirstOrDefault(r => r.Matches(message.FromAddress, message.Subject));
         if (rule is null)
         {
-            return 0;
+            return (false, 0);
         }
 
         var supplier = await db.Suppliers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == rule.SupplierId && s.OwnerUserId == owner, ct);
@@ -506,7 +522,7 @@ public sealed class EmailSyncProcessor(
             created++;
         }
 
-        return created;
+        return (true, created);
     }
 
     private async Task RequireReconnectionAsync(Integration integration, string code, CancellationToken ct)

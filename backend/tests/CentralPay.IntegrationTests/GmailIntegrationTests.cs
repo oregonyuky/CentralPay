@@ -232,6 +232,31 @@ public class GmailIntegrationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Adding_the_right_sender_after_a_sync_still_finds_older_emails()
+    {
+        // Caso real: primeira sincronização com o remetente errado; depois de corrigir, a fatura de dias atrás tem que vir.
+        Mailbox.Clear();
+        var s = await factory.RegisterAsync();
+        var (gmail, setup) = await ConnectWithRuleAsync(s, sender: "contato@agua-ficticia.example");
+        Mailbox.Add(Bill("late-1", daysAgo: 20));
+        await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync");
+        await factory.Jobs.DrainAsync(Lease, default);
+        var first = await GmailAsync(s);
+        Assert.Equal((0, 0), (first.LastSyncMessages, first.LastSyncImported));
+        Assert.Empty(await ImportsOfAsync(s.UserId));
+
+        await s.ReadAsync<IntegrationDto>(await s.PostAsync($"/api/v1/integrations/{gmail.Id}/rules", new { senderPattern = "@agua-ficticia.example", supplierId = setup.SupplierId }));
+        Assert.Equal(factory.Clock.UtcNow.AddDays(-90), (await GmailAsync(s)).SearchSince);
+        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(1);
+        await s.PostAsync($"/api/v1/integrations/{gmail.Id}/sync");
+        await factory.Jobs.DrainAsync(Lease, default);
+
+        var second = await GmailAsync(s);
+        Assert.Equal((1, 1), (second.LastSyncMessages, second.LastSyncImported));
+        Assert.Single(await ImportsOfAsync(s.UserId));
+    }
+
+    [Fact]
     public async Task Revoked_access_requires_reconnection_and_notifies()
     {
         Mailbox.Clear();

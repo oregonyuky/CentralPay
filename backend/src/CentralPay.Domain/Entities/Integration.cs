@@ -59,6 +59,12 @@ public sealed class Integration : OwnedEntity
     /// <summary>Até quando as mensagens já foram buscadas (início da última sincronização concluída).</summary>
     public DateTimeOffset? SyncedThrough { get; private set; }
 
+    /// <summary>Mensagens dos remetentes cadastrados encontradas na última sincronização bem-sucedida.</summary>
+    public int? LastSyncMessages { get; private set; }
+
+    /// <summary>Importações novas criadas na última sincronização bem-sucedida.</summary>
+    public int? LastSyncImported { get; private set; }
+
     public string? LastErrorCode { get; private set; }
 
     /// <summary>Sincronização periódica opt-in.</summary>
@@ -117,11 +123,23 @@ public sealed class Integration : OwnedEntity
         RefreshToken = null;
     }
 
-    public void RecordSyncSuccess(DateTimeOffset startedAt, DateTimeOffset finishedAt)
+    public void RecordSyncSuccess(DateTimeOffset startedAt, DateTimeOffset finishedAt, int messages = 0, int imported = 0)
     {
         SyncedThrough = startedAt;
         LastSyncAt = finishedAt;
         LastErrorCode = null;
+        LastSyncMessages = messages;
+        LastSyncImported = imported;
+    }
+
+    /// <summary>
+    /// Volta a buscar o período inicial inteiro na próxima sincronização. Usado quando as regras ou o período
+    /// mudam: uma regra nova ou corrigida precisa ver os e-mails antigos, não só os do último dia.
+    /// A identidade (mensagem, anexo) impede duplicatas.
+    /// </summary>
+    public void ResetCursor()
+    {
+        SyncedThrough = null;
     }
 
     /// <summary>Falha transitória: guarda o motivo; cursor e última sincronização bem-sucedida não mudam.</summary>
@@ -139,7 +157,11 @@ public sealed class Integration : OwnedEntity
                 throw new DomainException("PERIODO_INVALIDO", "O período inicial deve ficar entre 1 e 365 dias.", "initialDays");
             }
 
-            InitialDays = days;
+            if (days != InitialDays)
+            {
+                InitialDays = days;
+                ResetCursor();
+            }
         }
 
         if (syncEnabled is { } enabled)

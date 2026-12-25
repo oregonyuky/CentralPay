@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, InputField, Modal, SelectField, cx, errorText, useToast } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { keys, useIntegrations, useSuppliers } from "@/lib/queries";
 import type { Integration, IntegrationStatus } from "@/lib/types";
 
@@ -164,6 +164,8 @@ export function GmailCard({ returnStatus, returnReason }: { returnStatus?: strin
             </div>
           </dl>
           {gmail.lastErrorCode && syncErrors[gmail.lastErrorCode] && <Alert tone="warn">{syncErrors[gmail.lastErrorCode]}</Alert>}
+          {polling && <p className="text-sm text-muted" role="status">Sincronizando… o resultado aparece aqui em alguns segundos.</p>}
+          {!polling && gmail.lastSyncAt && !gmail.lastErrorCode && gmail.lastSyncMessages !== null && <SyncResult integration={gmail} />}
         </>
       )}
 
@@ -235,6 +237,42 @@ export function GmailCard({ returnStatus, returnReason }: { returnStatus?: strin
         </div>
       </Modal>
     </Card>
+  );
+}
+
+/** Resultado da última sincronização, com o que conferir quando nada chega. */
+function SyncResult({ integration: g }: { integration: Integration }) {
+  const messages = g.lastSyncMessages ?? 0;
+  const imported = g.lastSyncImported ?? 0;
+  if (messages === 0) {
+    return (
+      <Alert tone="warn" title="Nenhum e-mail encontrado na última sincronização">
+        <p>Nenhuma mensagem com anexo dos remetentes cadastrados{g.searchSince ? ` desde ${formatDate(g.searchSince.slice(0, 10))}` : ""}. Confira:</p>
+        <ul className="mt-1 list-disc pl-5">
+          <li>
+            o endereço do remetente: abra o e-mail no Gmail e clique no nome de quem enviou. Esse endereço pode ser diferente do contato que aparece no
+            texto. Se tiver dúvida, cadastre o domínio inteiro (ex.: @empresa.com.br);
+          </li>
+          <li>se a fatura vem anexada (PDF ou imagem); links para baixar não são seguidos;</li>
+          <li>o período de busca, logo abaixo.</li>
+        </ul>
+      </Alert>
+    );
+  }
+  return (
+    <Alert tone={imported > 0 ? "success" : "info"}>
+      {messages === 1 ? "1 e-mail encontrado" : `${messages} e-mails encontrados`} dos remetentes cadastrados ·{" "}
+      {imported === 0 ? (
+        "nenhuma fatura nova (já importadas antes ou sem anexo PDF/imagem válido)."
+      ) : (
+        <>
+          {imported === 1 ? "1 fatura nova" : `${imported} faturas novas`}.{" "}
+          <Link href="/app/importacoes" className="font-semibold underline">
+            Revisar em Importações
+          </Link>
+        </>
+      )}
+    </Alert>
   );
 }
 

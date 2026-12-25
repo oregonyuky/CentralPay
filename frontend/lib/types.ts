@@ -361,6 +361,12 @@ export interface Integration {
   accountReference: string | null;
   consentAt: string | null;
   lastSyncAt: string | null;
+  /** E-mails dos remetentes cadastrados encontrados na última sincronização. */
+  lastSyncMessages: number | null;
+  /** Faturas novas criadas na última sincronização. */
+  lastSyncImported: number | null;
+  /** Data a partir da qual a próxima sincronização vai buscar. */
+  searchSince: string | null;
   lastErrorCode: string | null;
   syncEnabled: boolean;
   initialDays: number;

@@ -14,6 +14,9 @@ const base: Integration = {
   accountReference: null,
   consentAt: null,
   lastSyncAt: null,
+  lastSyncMessages: null,
+  lastSyncImported: null,
+  searchSince: null,
   lastErrorCode: null,
   syncEnabled: false,
   initialDays: 90,
@@ -75,6 +78,19 @@ describe("GmailCard", () => {
     expect(within(rules).getByText(/Água Fictícia · assunto com "fatura"/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /Sincronizar automaticamente a cada 6 horas/ })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Sincronizar agora" })).toBeEnabled();
+  });
+
+  it("explica o que conferir quando a sincronização não encontra e-mails", async () => {
+    renderWith({ ...base, id: "g1", status: "ATIVA", lastSyncAt: "2026-12-24T12:00:00Z", lastSyncMessages: 0, lastSyncImported: 0, searchSince: "2026-09-25T12:00:00Z" });
+    expect(await screen.findByText("Nenhum e-mail encontrado na última sincronização")).toBeInTheDocument();
+    expect(screen.getByText(/desde 25\/09\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/clique no nome de quem enviou/)).toBeInTheDocument();
+  });
+
+  it("mostra quantas faturas novas chegaram", async () => {
+    renderWith({ ...base, id: "g1", status: "ATIVA", lastSyncAt: "2026-12-24T12:00:00Z", lastSyncMessages: 2, lastSyncImported: 1 });
+    expect(await screen.findByText(/2 e-mails encontrados/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Revisar em Importações" })).toBeInTheDocument();
   });
 
   it("pede reconexão quando o acesso foi revogado, mantendo as regras", async () => {
