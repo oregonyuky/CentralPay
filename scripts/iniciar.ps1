@@ -56,11 +56,17 @@ function Abrir($titulo, $pasta, $comandos) {
     Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $script | Out-Null
 }
 
+# Compila o backend uma vez só. API e worker compartilham Domain/Application/Infrastructure:
+# dois "dotnet run" ao mesmo tempo disputam os mesmos .dll (erro CS2012, arquivo em uso).
+Info "Compilando o backend..."
+dotnet build (Join-Path $raiz "backend\CentralPay.sln") --nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "A compilação do backend falhou. Veja os erros acima." }
+
 Info "Abrindo a API (porta 5080)..."
-Abrir "API" $api "`$env:ASPNETCORE_ENVIRONMENT='Development'; `$env:ASPNETCORE_URLS='http://localhost:5080'; dotnet run --no-launch-profile"
+Abrir "API" $api "`$env:ASPNETCORE_ENVIRONMENT='Development'; `$env:ASPNETCORE_URLS='http://localhost:5080'; dotnet run --no-build --no-launch-profile"
 
 Info "Abrindo o worker..."
-Abrir "Worker" $worker "`$env:DOTNET_ENVIRONMENT='Development'; dotnet run"
+Abrir "Worker" $worker "`$env:DOTNET_ENVIRONMENT='Development'; dotnet run --no-build"
 
 $preparo = @()
 if ($Limpar -and (Test-Path (Join-Path $web ".next"))) { $preparo += "Remove-Item -Recurse -Force .next" }
