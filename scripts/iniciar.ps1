@@ -20,7 +20,7 @@ foreach ($programa in "dotnet", "npm", "git") {
 }
 
 # Encerra uma execução anterior (mesmas portas e mesmo worker), para não ficar duas versões no ar.
-& (Join-Path $PSScriptRoot "parar.ps1") -Silencioso
+try { & (Join-Path $PSScriptRoot "parar.ps1") -Silencioso } catch { }
 
 if ($Atualizar) {
     Info "Atualizando o código (git pull)..."

@@ -8,21 +8,25 @@ $encerrados = 0
 
 # Quem está escutando nas portas do CentralPay.
 foreach ($porta in 5080, 3000) {
-    $ids = Get-NetTCPConnection -LocalPort $porta -State Listen | Select-Object -ExpandProperty OwningProcess -Unique
+    # Porta livre faz o Get-NetTCPConnection lançar erro (e ele ignora $ErrorActionPreference): trate como "nada rodando".
+    $ids = @()
+    try {
+        $ids = @(Get-NetTCPConnection -LocalPort $porta -State Listen -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique)
+    } catch { }
     foreach ($id in $ids) {
-        if ($id -gt 0) { Stop-Process -Id $id -Force; $encerrados++ }
+        if ($id -gt 0) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue; $encerrados++ }
     }
 }
 
 # Worker (não usa porta) e os "dotnet run" / "npm run dev" que abriram esses processos.
-$alvos = Get-CimInstance Win32_Process | Where-Object {
+$alvos = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue) | Where-Object {
     $_.CommandLine -and (
         $_.CommandLine -match 'CentralPay\.(Api|Worker)' -or
         $_.CommandLine -match "WindowTitle = 'CentralPay - " -or
         ($_.Name -eq 'node.exe' -and $_.CommandLine -match [regex]::Escape((Join-Path (Split-Path -Parent $PSScriptRoot) 'frontend')))
     )
 }
-foreach ($p in $alvos) { Stop-Process -Id $p.ProcessId -Force; $encerrados++ }
+foreach ($p in $alvos) { if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; $encerrados++ } }
 
 if (-not $Silencioso) {
     if ($encerrados -gt 0) { Write-Host "CentralPay encerrado." -ForegroundColor Green }
