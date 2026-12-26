@@ -274,4 +274,89 @@ public class ProviderIntegrationTests(ApiFactory factory)
             Assert.False(await db.Imports.AnyAsync(i => i.OwnerUserId == s.UserId));
         }
     }
+
+    private static async Task<InvoiceDetailDto> CreateOpenAsync(Session s, Setup setup, decimal amount, string due, string line)
+    {
+        var draft = await s.PostJsonAsync<InvoiceDetailDto>("/api/v1/invoices", setup.Invoice(amount, due: due, paymentLine: line, description: "Aluguel dezembro"));
+        return await s.PostJsonAsync<InvoiceDetailDto>($"/api/v1/invoices/{draft.Id}/confirm", new { acknowledgeDuplicates = true });
+    }
+
+    [Fact]
+    public async Task Paid_boleto_in_the_statement_only_suggests_the_payment()
+    {
+        var s = await factory.RegisterAsync();
+        var setup = await Setup.CreateAsync(s);
+        var line = SimulatedDdaProvider.FictitiousBankLine(1234.56m, new DateOnly(2026, 12, 18));
+        var invoice = await CreateOpenAsync(s, setup, 1234.56m, "2026-12-18", line);
+        var untouched = await CreateOpenAsync(s, setup, 777.77m, "2026-12-19", SimulatedDdaProvider.FictitiousBankLine(777.77m, new DateOnly(2026, 12, 19)));
+
+        // O extrato traz o mesmo boleto, mas como código de barras e formatado de outro jeito.
+        var barcode = Domain.Payments.BoletoCodes.ToBarcode(line)!;
+        factory.Dda.AddPayment(new ProviderPayment("tx-pago-" + Guid.NewGuid().ToString("N"), new DateOnly(2026, 12, 18), 1234.56m, barcode));
+        await ConnectAndSyncAsync(s);
+
+        await using (var db = factory.CreateSystemContext())
+        {
+            var notes = await db.Notifications.AsNoTracking().Where(n => n.OwnerUserId == s.UserId && n.DedupeKey.StartsWith("pagamento-encontrado:")).ToListAsync();
+            var note = Assert.Single(notes);
+            Assert.Equal((invoice.Id, NotificationKind.INTEGRACAO), (note.InvoiceId, note.Kind));
+            Assert.StartsWith("Pagamento encontrado: Aluguel dezembro", note.Title, StringComparison.Ordinal);
+            Assert.Contains("18/12/2026", note.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(line, note.Message, StringComparison.Ordinal); // o código não vai para a notificação
+
+            // Nada muda sozinho: as duas contas continuam em aberto e sem pagamento registrado.
+            Assert.All(await db.Invoices.AsNoTracking().Where(i => i.Id == invoice.Id || i.Id == untouched.Id).ToListAsync(), i => Assert.Equal(InvoiceState.ABERTA, i.State));
+            Assert.False(await db.PaymentRecords.AnyAsync(p => p.InvoiceId == invoice.Id));
+        }
+
+        // Consultar de novo não repete o aviso.
+        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(1);
+        await s.PostAsync($"{Base}/{Key}/sync?full=true");
+        await factory.Jobs.DrainAsync(Lease, default);
+        await using (var db = factory.CreateSystemContext())
+        {
+            Assert.Equal(1, await db.Notifications.CountAsync(n => n.OwnerUserId == s.UserId && n.DedupeKey.StartsWith("pagamento-encontrado:")));
+        }
+    }
+
+    [Fact]
+    public async Task Boleto_the_provider_reports_as_paid_also_suggests_the_payment()
+    {
+        var s = await factory.RegisterAsync();
+        var setup = await Setup.CreateAsync(s);
+
+        // O DDA simulado informa o condomínio de novembro como pago (relógio em 20/12/2026).
+        var novDue = new DateOnly(2026, 11, 10);
+        var invoice = await CreateOpenAsync(s, setup, 650.00m, "2026-11-10", SimulatedDdaProvider.FictitiousBankLine(650.00m, novDue));
+        await ConnectAndSyncAsync(s);
+
+        await using var db = factory.CreateSystemContext();
+        var note = await db.Notifications.AsNoTracking().SingleAsync(n => n.OwnerUserId == s.UserId && n.InvoiceId == invoice.Id);
+        Assert.Contains("já foi pago", note.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Personal_access_is_offered_only_to_its_owner()
+    {
+        var owner = await factory.RegisterAsync();
+        var other = await factory.RegisterAsync();
+        factory.Dda.OnlyFor = owner.Email;
+        try
+        {
+            Assert.Single(await owner.GetJsonAsync<List<ProviderDto>>(Base));
+            Assert.Empty(await other.GetJsonAsync<List<ProviderDto>>(Base));
+            await (await other.PostAsync($"{Base}/{Key}/connect", new { consent = true })).EnsureStatusAsync(HttpStatusCode.NotFound);
+
+            // Quem já estava conectado e perdeu o acesso ainda consegue desconectar; a consulta não roda.
+            await ConnectAndSyncAsync(owner);
+            factory.Dda.OnlyFor = "mais.ninguem@teste.local";
+            await (await owner.PostAsync($"{Base}/{Key}/sync")).EnsureStatusAsync(HttpStatusCode.NotFound);
+            var result = await owner.ReadAsync<ProviderDto>(await owner.PostAsync($"{Base}/{Key}/disconnect", new { discardPendingImports = true }));
+            Assert.Equal("DESCONECTADA", result.Connection!.Status);
+        }
+        finally
+        {
+            factory.Dda.OnlyFor = null;
+        }
+    }
 }

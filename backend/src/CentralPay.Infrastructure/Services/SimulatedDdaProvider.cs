@@ -24,11 +24,27 @@ public sealed class SimulatedDdaProvider(IClock clock) : IInvoiceProvider
     private readonly ConcurrentDictionary<string, bool> _revoked = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<ProviderBill> _extra = new();
 
+    private readonly ConcurrentQueue<ProviderPayment> _payments = new();
+
+    /// <summary>Testes: restringe o provedor a um e-mail, como um acesso pessoal.</summary>
+    public string? OnlyFor { get; set; }
+
+    public bool IsAvailableFor(string ownerEmail) => OnlyFor is null || string.Equals(OnlyFor, ownerEmail, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Testes: inclui um pagamento de boleto no "extrato" das próximas consultas.</summary>
+    public void AddPayment(ProviderPayment payment) => _payments.Enqueue(payment);
+
+    public Task<IReadOnlyList<ProviderPayment>> ListPaymentsAsync(string credential, DateOnly from, CancellationToken ct)
+    {
+        EnsureValid(credential);
+        return Task.FromResult<IReadOnlyList<ProviderPayment>>(_payments.Where(p => p.Date is null || p.Date >= from).ToList());
+    }
+
     public ProviderInfo Info { get; } = new(
         ProviderKey,
         "DDA simulado",
         ProviderKind.DDA,
-        [ProviderCapability.BOLETOS_REGISTRADOS, ProviderCapability.CODIGO_DE_PAGAMENTO, ProviderCapability.DOCUMENTO_PDF, ProviderCapability.SITUACAO_DE_PAGAMENTO],
+        [ProviderCapability.BOLETOS_REGISTRADOS, ProviderCapability.CODIGO_DE_PAGAMENTO, ProviderCapability.DOCUMENTO_PDF, ProviderCapability.SITUACAO_DE_PAGAMENTO, ProviderCapability.PAGAMENTOS_REALIZADOS],
         "Boletos bancários registrados no seu CPF, como aluguel, condomínio e mensalidades. Não inclui contas de consumo pagas com código de arrecadação (água, energia, gás): para essas, use o Gmail ou o envio de arquivo.",
         "Autorizo o CentralPay a consultar, somente para leitura, os boletos registrados no meu CPF neste provedor, para que entrem na fila de revisão. O CentralPay não paga, não agenda e não altera boletos. Posso desconectar a qualquer momento. Este provedor é simulado: os boletos são fictícios.",
         IsSimulated: true);

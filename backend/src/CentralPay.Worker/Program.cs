@@ -22,7 +22,7 @@ builder.Services.AddHostedService<JobWorker>();
 await builder.Build().RunAsync();
 
 /// <summary>Loop do worker: agenda jobs periódicos e executa a fila com lease.</summary>
-internal sealed class JobWorker(JobRunner runner, IOptions<WorkerOptions> options, IOptions<GmailOptions> gmail, IEnumerable<IInvoiceProvider> providers, ILogger<JobWorker> logger) : BackgroundService
+internal sealed class JobWorker(JobRunner runner, IOptions<WorkerOptions> options, IOptions<GmailOptions> gmail, IEnumerable<IInvoiceProvider> providers, IOptions<CentralPay.Infrastructure.Services.PluggyOptions> pluggy, ILogger<JobWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -32,6 +32,7 @@ internal sealed class JobWorker(JobRunner runner, IOptions<WorkerOptions> option
         GmailStartup.Log(gmail.Value, logger, needsRedirect: false);
         var keys = providers.Select(p => p.Info.Key).ToList();
         logger.LogInformation("Provedores de faturas: {Providers}.", keys.Count == 0 ? "nenhum contratado" : string.Join(", ", keys));
+        CentralPay.Infrastructure.Services.PluggyStartup.Log(pluggy.Value, logger);
 
         while (!stoppingToken.IsCancellationRequested)
         {

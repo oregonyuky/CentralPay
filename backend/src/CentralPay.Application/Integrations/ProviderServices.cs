@@ -39,7 +39,8 @@ public sealed record ProviderDto(
     string ConsentText,
     bool IsSimulated,
     int SyncIntervalHours,
-    ProviderConnectionDto? Connection);
+    ProviderConnectionDto? Connection,
+    bool RevokesRemotely = true);
 
 public sealed record ProviderConnectRequest(bool Consent);
 
@@ -55,6 +56,7 @@ public sealed class ProviderService(
     ICurrentUser user,
     IClock clock,
     IEnumerable<IInvoiceProvider> providers,
+    IUserDirectory directory,
     IJobQueue jobs,
     ImportService imports,
     IOptions<ProviderOptions> options,
@@ -66,7 +68,7 @@ public sealed class ProviderService(
             .Where(i => i.OwnerUserId == user.UserId && i.Type == IntegrationType.PROVEDOR)
             .ToListAsync(ct);
         var result = new List<ProviderDto>();
-        foreach (var provider in providers.OrderBy(p => p.Info.Name, StringComparer.Ordinal))
+        foreach (var provider in (await AvailableAsync(ct)).OrderBy(p => p.Info.Name, StringComparer.Ordinal))
         {
             result.Add(await MapAsync(provider, connections.FirstOrDefault(c => c.ProviderKey == provider.Info.Key), ct));
         }
@@ -77,7 +79,7 @@ public sealed class ProviderService(
     /// <summary>Conecta depois do consentimento explícito (LGPD: finalidade e escopo mostrados antes).</summary>
     public async Task<ProviderDto> ConnectAsync(string key, ProviderConnectRequest request, CancellationToken ct)
     {
-        var provider = Find(key);
+        var provider = await FindAsync(key, ct);
         if (!request.Consent)
         {
             throw new DomainValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal)
@@ -92,7 +94,21 @@ public sealed class ProviderService(
             return await MapAsync(provider, integration, ct);
         }
 
-        var grant = await provider.ConnectAsync(user.UserId, ct);
+        ProviderGrant grant;
+        try
+        {
+            grant = await provider.ConnectAsync(user.UserId, ct);
+        }
+        catch (ProviderAuthorizationException ex)
+        {
+            // A mensagem é escrita pelo provedor do CentralPay (nunca o texto da resposta do parceiro).
+            throw new ConflictException(ex.Code, ex.Message);
+        }
+        catch (ProviderUnavailableException)
+        {
+            throw new ConflictException("PROVEDOR_INDISPONIVEL", $"{provider.Info.Name} não respondeu. Tente de novo em alguns minutos.");
+        }
+
         if (integration is null)
         {
             integration = Integration.ForProvider(user.UserId, provider.Info.Key, options.Value.InitialDays);
@@ -109,7 +125,7 @@ public sealed class ProviderService(
 
     public async Task<ProviderDto> UpdateAsync(string key, ProviderPatchRequest request, CancellationToken ct)
     {
-        var provider = Find(key);
+        var provider = await FindAsync(key, ct);
         var integration = await LoadAsync(provider.Info.Key, ct) ?? throw new NotFoundException("Provedor não conectado.");
         try
         {
@@ -127,7 +143,7 @@ public sealed class ProviderService(
     /// <param name="full">Consulta de novo o período inicial inteiro; a identidade (integração, id externo) evita duplicata.</param>
     public async Task<ProviderDto> SyncNowAsync(string key, bool full, CancellationToken ct)
     {
-        var provider = Find(key);
+        var provider = await FindAsync(key, ct);
         var integration = await LoadAsync(provider.Info.Key, ct) ?? throw new NotFoundException("Provedor não conectado.");
         if (integration.Status is not IntegrationStatus.ATIVA)
         {
@@ -147,7 +163,7 @@ public sealed class ProviderService(
     /// <summary>Revoga no provedor, apaga a credencial, cancela consultas pendentes e, se pedido, descarta o que está em revisão.</summary>
     public async Task<ProviderDto> DisconnectAsync(string key, DisconnectRequest request, CancellationToken ct)
     {
-        var provider = Find(key);
+        var provider = await FindAsync(key, ct, requireAvailable: false);
         var integration = await LoadAsync(provider.Info.Key, ct) ?? throw new NotFoundException("Provedor não conectado.");
         var credential = integration.RefreshToken;
         integration.Disconnect(clock.UtcNow);
@@ -173,8 +189,19 @@ public sealed class ProviderService(
         return await MapAsync(provider, integration, ct);
     }
 
-    private IInvoiceProvider Find(string key) =>
-        providers.FirstOrDefault(p => string.Equals(p.Info.Key, key, StringComparison.OrdinalIgnoreCase))
+    /// <summary>Provedores que este titular pode usar (acessos pessoais ficam restritos à conta configurada).</summary>
+    private async Task<List<IInvoiceProvider>> AvailableAsync(CancellationToken ct)
+    {
+        var email = (await directory.FindAsync(user.UserId, ct))?.Email;
+        return email is null ? [] : providers.Where(p => p.IsAvailableFor(email)).ToList();
+    }
+
+    /// <summary>
+    /// Desconectar não exige disponibilidade: quem perdeu o acesso (ex.: trocou o e-mail) ainda consegue
+    /// encerrar a conexão e descartar o que ficou na revisão.
+    /// </summary>
+    private async Task<IInvoiceProvider> FindAsync(string key, CancellationToken ct, bool requireAvailable = true) =>
+        (requireAvailable ? await AvailableAsync(ct) : providers).FirstOrDefault(p => string.Equals(p.Info.Key, key, StringComparison.OrdinalIgnoreCase))
         ?? throw new NotFoundException("Provedor não disponível nesta instalação.");
 
     private Task<Integration?> LoadAsync(string key, CancellationToken ct) =>
@@ -208,7 +235,7 @@ public sealed class ProviderService(
                 counts.Where(c => c.Key == ImportStatus.REVISAO).Sum(c => c.Count));
         }
 
-        return new ProviderDto(info.Key, info.Name, info.Kind, info.Capabilities, info.Coverage, info.ConsentText, info.IsSimulated, Math.Max(1, options.Value.SyncIntervalHours), connection);
+        return new ProviderDto(info.Key, info.Name, info.Kind, info.Capabilities, info.Coverage, info.ConsentText, info.IsSimulated, Math.Max(1, options.Value.SyncIntervalHours), connection, info.RevokesRemotely);
     }
 }
 
@@ -250,6 +277,7 @@ public static class ProviderCalls
 public sealed class ProviderSyncProcessor(
     IAppDbContext db,
     IEnumerable<IInvoiceProvider> providers,
+    IUserDirectory directory,
     IDocumentStorage storage,
     IJobQueue jobs,
     IClock clock,
@@ -265,8 +293,9 @@ public sealed class ProviderSyncProcessor(
             return 0;
         }
 
+        var owner = await directory.FindAsync(ownerUserId, ct);
         var provider = providers.FirstOrDefault(p => p.Info.Key == integration.ProviderKey);
-        if (provider is null)
+        if (provider is null || owner is null || !provider.IsAvailableFor(owner.Email))
         {
             // Provedor removido da instalação (contrato encerrado): não adianta tentar de novo.
             integration.RecordSyncError("PROVEDOR_INDISPONIVEL");
@@ -277,9 +306,14 @@ public sealed class ProviderSyncProcessor(
         var startedAt = clock.UtcNow;
         var since = ProviderSync.Since(integration, startedAt);
         IReadOnlyList<ProviderBill> bills;
+        IReadOnlyList<ProviderPayment> payments = [];
         try
         {
             bills = await provider.ListBillsAsync(integration.RefreshToken, since, ct);
+            if (provider.Info.Capabilities.Contains(ProviderCapability.PAGAMENTOS_REALIZADOS))
+            {
+                payments = await provider.ListPaymentsAsync(integration.RefreshToken, since, ct);
+            }
         }
         catch (ProviderAuthorizationException ex)
         {
@@ -304,7 +338,12 @@ public sealed class ProviderSyncProcessor(
             .Where(s => s.OwnerUserId == ownerUserId && s.ArchivedAt == null)
             .Select(s => new { s.Id, s.Name, s.CategoryId })
             .ToListAsync(ct);
-        var source = provider.Info.Kind == ProviderKind.DDA ? ImportSource.DDA : ImportSource.API_FORNECEDOR;
+        var source = provider.Info.Kind switch
+        {
+            ProviderKind.DDA => ImportSource.DDA,
+            ProviderKind.OPEN_FINANCE => ImportSource.OPEN_FINANCE,
+            _ => ImportSource.API_FORNECEDOR,
+        };
         var canDownload = provider.Info.Capabilities.Contains(ProviderCapability.DOCUMENTO_PDF);
 
         int open = 0, created = 0, invalid = 0;
@@ -387,12 +426,75 @@ public sealed class ProviderSyncProcessor(
             created++;
         }
 
+        // Boletos que o próprio provedor informa como pagos também servem para o aviso (ex.: DDA com situação).
+        var paidBills = batch
+            .Where(b => b.Status == ProviderBillStatus.PAGO && b.PaymentLine is not null)
+            .Select(b => new ProviderPayment(b.Id, null, b.Amount, b.PaymentLine));
+        var paid = await SuggestPaidAsync(provider, ownerUserId, payments.Concat(paidBills).ToList(), ct);
         integration.RecordSyncSuccess(startedAt, clock.UtcNow, open, created, batch.Count);
         await db.SaveChangesAsync(ct);
         logger.LogInformation(
-            "Provedor {Provider}: {Found} fatura(s) desde {Since:yyyy-MM-dd}, {Open} em aberto, {Created} nova(s) para revisão, {Invalid} com dados inválidos.",
-            provider.Info.Key, batch.Count, since, open, created, invalid);
+            "Provedor {Provider}: {Found} fatura(s) desde {Since:yyyy-MM-dd}, {Open} em aberto, {Created} nova(s) para revisão, {Invalid} com dados inválidos; {Payments} pagamento(s) de boleto no extrato, {Paid} conta(s) avisada(s) como possivelmente paga(s).",
+            provider.Info.Key, batch.Count, since, open, created, invalid, payments.Count, paid);
         return created;
+    }
+
+    /// <summary>
+    /// Compara os boletos pagos no extrato com as contas em aberto que têm o mesmo código e avisa o titular.
+    /// Não muda a conta: o pagamento continua sendo registrado por ele ("Pagamento informado", RN-20).
+    /// </summary>
+    private async Task<int> SuggestPaidAsync(IInvoiceProvider provider, Guid ownerUserId, IReadOnlyList<ProviderPayment> payments, CancellationToken ct)
+    {
+        var byCode = new Dictionary<string, ProviderPayment>(StringComparer.Ordinal);
+        foreach (var p in payments.Take(1000))
+        {
+            if (p.Amount > 0 && BoletoCodes.ToBarcode(p.PaymentCode) is { } barcode)
+            {
+                byCode.TryAdd(barcode, p);
+            }
+        }
+
+        if (byCode.Count == 0)
+        {
+            return 0;
+        }
+
+        // A linha digitável é cifrada no banco: a comparação é feita em memória, só nas contas em aberto com código.
+        var open = await db.Invoices.AsNoTracking()
+            .Where(i => i.OwnerUserId == ownerUserId && i.State == InvoiceState.ABERTA && i.PaymentLine != null)
+            .Select(i => new { i.Id, i.Description, i.PaymentLine })
+            .ToListAsync(ct);
+        var pt = CultureInfo.GetCultureInfo("pt-BR");
+        var now = clock.UtcNow;
+        var suggested = 0;
+        foreach (var invoice in open)
+        {
+            if (BoletoCodes.ToBarcode(invoice.PaymentLine) is not { } code || !byCode.TryGetValue(code, out var payment))
+            {
+                continue;
+            }
+
+            var dedupe = $"pagamento-encontrado:{invoice.Id:N}";
+            if (await db.Notifications.AnyAsync(n => n.OwnerUserId == ownerUserId && n.DedupeKey == dedupe, ct))
+            {
+                continue;
+            }
+
+            var description = invoice.Description.Length > 60 ? invoice.Description[..60] + "…" : invoice.Description;
+            db.Notifications.Add(new Notification(
+                ownerUserId,
+                invoice.Id,
+                NotificationKind.INTEGRACAO,
+                $"Pagamento encontrado: {description}",
+                payment.Date is { } day
+                    ? $"O extrato ({provider.Info.Name}) mostra um boleto com o mesmo código pago em {day.ToString("dd/MM/yyyy", pt)}, no valor de {payment.Amount.ToString("C", pt)}. Se foi esta conta, registre o pagamento nela."
+                    : $"{provider.Info.Name} informa que o boleto com o mesmo código desta conta já foi pago ({payment.Amount.ToString("C", pt)}). Confira e registre o pagamento na conta.",
+                now,
+                dedupe));
+            suggested++;
+        }
+
+        return suggested;
     }
 
     /// <summary>Campos que vieram do provedor, para a tela de revisão mostrar a origem. Código só mascarado.</summary>

@@ -22,13 +22,19 @@ public class SimulatedProviderTests
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 
-    private static ServiceProvider Build(string environment, bool enableSimulated)
+    private static ServiceProvider Build(string environment, bool enableSimulated, Dictionary<string, string?>? extra = null)
     {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        var values = new Dictionary<string, string?>
         {
             ["ConnectionStrings:Default"] = "Host=localhost;Database=nao-usado",
             ["Providers:EnableSimulated"] = enableSimulated ? "true" : "false",
-        }).Build();
+        };
+        foreach (var (k, v) in extra ?? [])
+        {
+            values[k] = v;
+        }
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var services = new ServiceCollection();
         services.AddSingleton<IHostEnvironment>(new Env(environment));
         services.AddLogging();
@@ -47,6 +53,29 @@ public class SimulatedProviderTests
 
         using var dev = Build(Environments.Development, enableSimulated: true);
         Assert.Equal(SimulatedDdaProvider.ProviderKey, Assert.Single(dev.GetServices<IInvoiceProvider>()).Info.Key);
+    }
+
+    [Fact]
+    public void Pluggy_is_registered_only_with_a_client_id_and_offered_only_to_its_owner()
+    {
+        using var none = Build(Environments.Production, enableSimulated: false);
+        Assert.Empty(none.GetServices<IInvoiceProvider>());
+
+        using var configured = Build(Environments.Production, enableSimulated: false, new()
+        {
+            ["Pluggy:ClientId"] = "cliente-teste",
+            ["Pluggy:ClientSecret"] = "segredo-teste",
+            ["Pluggy:ItemIds"] = "item-1",
+            ["Pluggy:OwnerEmail"] = "titular@teste.local",
+        });
+        var pluggy = Assert.Single(configured.GetServices<IInvoiceProvider>());
+        Assert.Equal(PluggyProvider.ProviderKey, pluggy.Info.Key);
+        Assert.True(pluggy.IsAvailableFor("TITULAR@teste.local"));
+        Assert.False(pluggy.IsAvailableFor("outra@teste.local"));
+
+        // Faltando o e-mail da dona dos dados, ninguém vê o provedor (falha fechada).
+        using var incomplete = Build(Environments.Production, enableSimulated: false, new() { ["Pluggy:ClientId"] = "cliente-teste" });
+        Assert.False(Assert.Single(incomplete.GetServices<IInvoiceProvider>()).IsAvailableFor("titular@teste.local"));
     }
 
     [Theory]

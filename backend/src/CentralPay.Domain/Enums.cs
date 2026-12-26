@@ -88,6 +88,9 @@ public enum ImportSource
 
     /// <summary>Fatura consultada na API oficial do fornecedor (fase 3).</summary>
     API_FORNECEDOR,
+
+    /// <summary>Fatura do cartão do próprio titular, lida pelo Open Finance via agregador (fase 3).</summary>
+    OPEN_FINANCE,
 }
 
 public enum ImportStatus

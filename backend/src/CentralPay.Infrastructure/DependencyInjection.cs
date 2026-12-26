@@ -84,6 +84,16 @@ public static class DependencyInjection
             services.AddSingleton<Application.Integrations.IInvoiceProvider>(sp => sp.GetRequiredService<SimulatedDdaProvider>());
         }
 
+        // Open Finance pelo acesso pessoal do Pluggy Passport (gratuito para os próprios dados): entra quando há Client ID.
+        // Configuração incompleta não derruba a aplicação: o provedor fica indisponível e a partida avisa o que falta.
+        services.Configure<PluggyOptions>(configuration.GetSection(PluggyOptions.Section));
+        services.AddHttpClient(PluggyProvider.HttpClientName);
+        if (!string.IsNullOrWhiteSpace(configuration[$"{PluggyOptions.Section}:ClientId"]))
+        {
+            services.TryAddSingleton<PluggyProvider>();
+            services.AddSingleton<Application.Integrations.IInvoiceProvider>(sp => sp.GetRequiredService<PluggyProvider>());
+        }
+
         return services;
     }
 }

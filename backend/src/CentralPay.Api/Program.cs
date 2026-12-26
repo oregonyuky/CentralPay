@@ -139,6 +139,7 @@ var app = builder.Build();
 // Resolve os provedores já na partida: provedor simulado fora de Development falha aqui, não na primeira tela.
 var invoiceProviders = app.Services.GetServices<CentralPay.Application.Integrations.IInvoiceProvider>().Select(p => p.Info.Key).ToList();
 app.Logger.LogInformation("Provedores de faturas: {Providers}.", invoiceProviders.Count == 0 ? "nenhum contratado" : string.Join(", ", invoiceProviders));
+CentralPay.Infrastructure.Services.PluggyStartup.Log(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<CentralPay.Infrastructure.Services.PluggyOptions>>().Value, app.Logger);
 CentralPay.Application.Integrations.GmailStartup.Log(
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<CentralPay.Application.Integrations.GmailOptions>>().Value,
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("CentralPay.Gmail"),
