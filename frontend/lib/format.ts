@@ -137,6 +137,8 @@ export const sourceLabels: Record<string, string> = {
   IMPORTACAO: "Importação",
   RECORRENCIA: "Recorrência",
   GMAIL: "Gmail",
+  DDA: "DDA",
+  API_FORNECEDOR: "API do fornecedor",
 };
 
 /** Motivo de uma importação descartada ou com falha. */

@@ -10,6 +10,7 @@ import { ApiError, api, downloadFile, qs, resetCsrf } from "@/lib/api";
 import { formatDateTime, formatMonth } from "@/lib/format";
 import { useCategories, useMe, useNotificationPreferences, useNotifications, usePrivacyRequests, useSuppliers } from "@/lib/queries";
 import type { Me } from "@/lib/types";
+import { ProvidersSection } from "@/features/integrations/provider-card";
 import { GmailCard } from "../integrations/gmail-card";
 
 // ---------- Notificações (RF-064/065) ----------
@@ -190,7 +191,6 @@ export function IntegrationsPage() {
       available: true,
       text: "Ao importar um PDF, vencimento, valor e código de pagamento são sugeridos na revisão. Imagens e PDFs escaneados dependem do OCR, opcional no servidor.",
     },
-    { name: "DDA e APIs de fornecedores", phase: "Fase 3", text: "Consulta de boletos registrados e faturas, quando contratualmente disponível." },
     { name: "Pagamento por parceiro autorizado", phase: "Fase 4", text: "Iniciação de pagamento com consentimento, homologação e aprovação explícita." },
   ];
   return (
@@ -200,6 +200,7 @@ export function IntegrationsPage() {
         <li className="md:col-span-2">
           <GmailCard returnStatus={params.get("gmail")} returnReason={params.get("motivo")} />
         </li>
+        <ProvidersSection />
         {items.map((i) => (
           <li key={i.name}>
             <Card as="article" className="h-full">

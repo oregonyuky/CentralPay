@@ -100,6 +100,12 @@ test("páginas autenticadas: responsivas e sem violações graves de acessibilid
   await rules.getByRole("button", { name: "Adicionar" }).click();
   await expect(rules.getByRole("listitem")).toHaveCount(1);
 
+  // DDA simulado conectado: o cartão completo do provedor também é auditado.
+  const dda = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "DDA simulado" }) });
+  await dda.getByRole("checkbox", { name: /Autorizo/ }).check();
+  await dda.getByRole("button", { name: "Conectar DDA simulado" }).click();
+  await expect(dda.getByRole("link", { name: "4 aguardando revisão" })).toBeVisible({ timeout: 45_000 });
+
   const problems: string[] = [];
   for (const route of [...appRoutes, invoiceRoute]) problems.push(...(await check(page, route)));
   expect(problems).toEqual([]);

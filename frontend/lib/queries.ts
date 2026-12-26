@@ -9,6 +9,7 @@ import type {
   ImportDetail,
   ImportItem,
   InvoiceDetail,
+  InvoiceProvider,
   InvoiceEvent,
   InvoiceListItem,
   Me,
@@ -42,6 +43,7 @@ export const keys = {
   notificationPrefs: ["notification-preferences"] as const,
   privacy: ["privacy-requests"] as const,
   integrations: ["integrations"] as const,
+  providers: ["integrations", "providers"] as const,
 };
 
 /** Chaves invalidadas após qualquer alteração em faturas (totais e listas dependem delas). */
@@ -52,6 +54,14 @@ export function useIntegrations(options: { pollWhile?: (data: Integration[] | un
     queryKey: keys.integrations,
     queryFn: () => api<Integration[]>("/integrations"),
     // Depois de "Sincronizar agora", acompanha o worker até a sincronização terminar.
+    refetchInterval: (q) => (options.pollWhile?.(q.state.data) ? 3000 : false),
+  });
+}
+
+export function useProviders(options: { pollWhile?: (data: InvoiceProvider[] | undefined) => boolean } = {}) {
+  return useQuery({
+    queryKey: keys.providers,
+    queryFn: () => api<InvoiceProvider[]>("/integrations/providers"),
     refetchInterval: (q) => (options.pollWhile?.(q.state.data) ? 3000 : false),
   });
 }

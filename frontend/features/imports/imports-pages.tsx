@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFilters } from "@/components/providers";
 import { Alert, Button, Card, EmptyState, ErrorMessage, Loading, Modal, PageHeader, Pagination, SelectField, cx, errorText, useToast } from "@/components/ui";
 import { ApiError, api, apiFetch, newIdempotencyKey } from "@/lib/api";
-import { formatBytes, formatDate, formatDateTime, formatMoney, formatMonth, importErrorLabels } from "@/lib/format";
+import { formatBytes, formatDate, formatDateTime, formatMoney, formatMonth, importErrorLabels, sourceLabels } from "@/lib/format";
 import { invoiceRelatedKeys, useImportDetail, useImports, useResidences } from "@/lib/queries";
 import type { ImportItem, ImportStatus, InvoiceDetail } from "@/lib/types";
 import { DuplicateModal, duplicateCandidates } from "../invoices/duplicates";
@@ -132,6 +132,11 @@ export function ImportsPage() {
                         Gmail · <span className="break-all">{i.sender ?? "remetente"}</span>
                         {i.receivedAt && ` · recebido em ${formatDateTime(i.receivedAt)}`}
                       </>
+                    ) : isProviderSource(i.source) ? (
+                      <>
+                        {sourceLabels[i.source]} · {i.sender ?? "beneficiário"}
+                        {` · consultado em ${formatDateTime(i.createdAt)}`}
+                      </>
                     ) : (
                       <>
                         Envio manual · {formatDateTime(i.createdAt)}
@@ -253,6 +258,7 @@ export function ImportReviewPage({ id }: { id: string }) {
   if (detail.isPending || residences.isPending) return <Loading />;
   if (detail.isError) return <ErrorMessage error={detail.error} onRetry={() => detail.refetch()} />;
   const d = detail.data;
+  const fromProvider = isProviderSource(d.import.source);
   const reviewable = d.import.status === "REVISAO";
   const draft = d.draft;
   const defaults = draft
@@ -271,12 +277,18 @@ export function ImportReviewPage({ id }: { id: string }) {
         <Link href="/app/importacoes" className="text-sm font-medium text-brand-700 underline">
           ← Importações
         </Link>
-        <PageHeader title="Revisar documento" description={d.import.document?.originalName ?? undefined} />
+        <PageHeader title={fromProvider ? "Revisar fatura" : "Revisar documento"} description={d.import.document?.originalName ?? d.import.sender ?? undefined} />
       </div>
       {d.import.source === "GMAIL" && (
         <Alert tone="info" title="Recebido pelo Gmail">
           Anexo de <span className="break-all font-medium">{d.import.sender ?? "remetente cadastrado"}</span>
           {d.import.receivedAt && <> em {formatDateTime(d.import.receivedAt)}</>}. Confira os dados com o documento: e-mails podem ser falsificados, e nada é pago automaticamente.
+        </Alert>
+      )}
+      {fromProvider && (
+        <Alert tone="info" title={`Consultado via ${sourceLabels[d.import.source]}`}>
+          Fatura de <span className="font-medium">{d.import.sender ?? "beneficiário"}</span> informada pelo provedor que você conectou. Confira valor e beneficiário antes de
+          confirmar: o CentralPay não paga nada automaticamente.
         </Alert>
       )}
       {!reviewable && (
@@ -292,7 +304,11 @@ export function ImportReviewPage({ id }: { id: string }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="lg:sticky lg:top-20 lg:h-fit">
           <h2 className="mb-3 text-lg font-semibold">Documento</h2>
-          {d.import.document ? <DocumentPreview documentId={d.import.document.id} mimeType={d.import.document.mimeType} name={d.import.document.originalName} /> : <p className="text-sm text-muted">Documento indisponível.</p>}
+          {d.import.document ? (
+            <DocumentPreview documentId={d.import.document.id} mimeType={d.import.document.mimeType} name={d.import.document.originalName} />
+          ) : (
+            <p className="text-sm text-muted">{fromProvider ? "O provedor não enviou o PDF desta fatura. Os dados ao lado vieram dele." : "Documento indisponível."}</p>
+          )}
         </Card>
         {reviewable && (
           <Card>
@@ -423,4 +439,9 @@ function DocumentPreview({ documentId, mimeType, name }: { documentId: string; m
       </p>
     </object>
   );
+}
+
+/** Importações que vieram de um provedor de faturas (DDA ou API de fornecedor), e não de um arquivo. */
+function isProviderSource(source: string) {
+  return source === "DDA" || source === "API_FORNECEDOR";
 }

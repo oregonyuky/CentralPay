@@ -236,7 +236,7 @@ export interface ExtractedField {
   name: "dueDate" | "amount" | "competence" | "paymentLine" | "pixPayload" | "externalDocumentNumber" | "issuerCnpj" | (string & {});
   /** Valor canônico; códigos de pagamento vêm sempre mascarados. */
   value: string;
-  source: "TEXTO" | "CODIGO" | "OCR";
+  source: "TEXTO" | "CODIGO" | "OCR" | "PROVEDOR";
   confidence: "ALTA" | "MEDIA";
   page: number | null;
 }
@@ -379,3 +379,42 @@ export interface Integration {
   pendingReviewCount: number;
   rules: IntegrationRule[];
 }
+
+// ---------- Provedores de faturas (fase 3) ----------
+
+export type ProviderKind = "DDA" | "FORNECEDOR";
+export type ProviderCapability = "BOLETOS_REGISTRADOS" | "FATURAS_DE_CONSUMO" | "CODIGO_DE_PAGAMENTO" | "DOCUMENTO_PDF" | "SITUACAO_DE_PAGAMENTO";
+
+export interface ProviderConnection {
+  id: string;
+  status: IntegrationStatus;
+  accountReference: string | null;
+  consentAt: string | null;
+  lastSyncAt: string | null;
+  /** Faturas devolvidas pelo provedor na última consulta. */
+  lastSyncFound: number | null;
+  /** Das devolvidas, quantas estavam em aberto. */
+  lastSyncOpen: number | null;
+  /** Faturas novas que entraram na revisão. */
+  lastSyncImported: number | null;
+  /** Vencimentos a partir desta data na próxima consulta. */
+  searchSince: string | null;
+  lastErrorCode: string | null;
+  syncEnabled: boolean;
+  initialDays: number;
+  importedCount: number;
+  pendingReviewCount: number;
+}
+
+export interface InvoiceProvider {
+  key: string;
+  name: string;
+  kind: ProviderKind;
+  capabilities: ProviderCapability[];
+  coverage: string;
+  consentText: string;
+  isSimulated: boolean;
+  syncIntervalHours: number;
+  connection: ProviderConnection | null;
+}
+

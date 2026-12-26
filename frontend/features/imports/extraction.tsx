@@ -18,6 +18,7 @@ const sourceLabels: Record<ExtractedField["source"], string> = {
   TEXTO: "texto do PDF",
   CODIGO: "código de pagamento",
   OCR: "OCR",
+  PROVEDOR: "dados do provedor",
 };
 
 /** Motivo legível para quando a leitura não trouxe nada (RF-035). */
@@ -54,7 +55,8 @@ export function ExtractionPanel({
   retrying?: boolean;
 }) {
   if (!extraction) return null;
-  const retry = onRetry && (
+  const fromProvider = extraction.fields.length > 0 && extraction.fields.every((f) => f.source === "PROVEDOR");
+  const retry = onRetry && !fromProvider && (
     <Button variant="secondary" onClick={onRetry} loading={retrying}>
       Ler o documento de novo
     </Button>
@@ -89,7 +91,7 @@ export function ExtractionPanel({
   return (
     <section aria-labelledby="extraction-title" className="@container rounded-lg border border-line bg-slate-50 p-3 text-sm">
       <h3 id="extraction-title" className="font-semibold">
-        Sugestões lidas do documento{extraction.usedOcr ? " (via OCR)" : ""}
+        {fromProvider ? "Dados informados pelo provedor" : <>Sugestões lidas do documento{extraction.usedOcr ? " (via OCR)" : ""}</>}
       </h3>
       <p className="mb-2 text-xs text-muted">Já preenchidas no formulário quando o campo estava vazio. Confira cada uma antes de confirmar.</p>
       <dl className="grid grid-cols-1 gap-y-2 @md:grid-cols-[auto_1fr] @md:gap-x-3 @md:gap-y-1.5">
