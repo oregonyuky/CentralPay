@@ -10,7 +10,7 @@
 
 ## Configuração (variáveis)
 
-`ConnectionStrings__Default` (ou `DATABASE_URL` no formato `postgres://`), `DataProtection__KeysPath`, `Storage__RootPath`, `Documents__MaxBytes`, `Email__Mode` (`File`/`Smtp`), `Email__SmtpHost/Port/User/Password/From`, `Email__PublicBaseUrl`, `Auth__SecureCookies`, `RateLimit__AuthPerMinute`, `RateLimit__GlobalPerMinute`, `ReverseProxy__KnownProxies`, `ReverseProxy__TrustPrivateNetworks`, `Worker__PollIntervalSeconds`, `Worker__LeaseMinutes`, `Gmail__Mode` (`Google`/`Fake`, este só em Development), `Gmail__ClientId`, `Gmail__ClientSecret`, `Gmail__RedirectUri`, `Gmail__MaxMessagesPerSync`, `Gmail__SyncIntervalHours`. Frontend: `API_INTERNAL_URL` (lido no build do Next para o rewrite; requer novo build ao mudar).
+`ConnectionStrings__Default` (ou `DATABASE_URL` no formato `postgres://`), `DataProtection__KeysPath`, `Storage__RootPath`, `Documents__MaxBytes`, `Email__Mode` (`File`/`Smtp`), `Email__SmtpHost/Port/User/Password/From`, `Email__PublicBaseUrl`, `Auth__SecureCookies`, `RateLimit__AuthPerMinute`, `RateLimit__GlobalPerMinute`, `ReverseProxy__KnownProxies`, `ReverseProxy__TrustPrivateNetworks`, `Worker__PollIntervalSeconds`, `Worker__LeaseMinutes`, `Gmail__Mode` (`Google`/`Fake`, este só em Development), `Gmail__ClientId`, `Gmail__ClientSecret`, `Gmail__RedirectUri`, `Gmail__MaxMessagesPerSync`, `Gmail__SyncIntervalHours`, `Providers__EnableSimulated` (DDA simulado, recusado fora de Development), `Providers__InitialDays`, `Providers__SyncIntervalHours`, `Providers__MaxBillsPerSync`. Frontend: `API_INTERNAL_URL` (lido no build do Next para o rewrite; requer novo build ao mudar).
 
 Feature flags `EXTRACTION_ENABLED`, `EMAIL_SYNC_ENABLED`, `PAYMENT_MOCK_ENABLED` estão reservadas e **sem efeito**. A leitura automática é configurada em `Extraction:` e o Gmail só fica disponível com `Gmail:ClientId/ClientSecret/RedirectUri` preenchidos. Nenhum pagamento real pode ser ativado por variável de ambiente (RN-20).
 
@@ -22,7 +22,9 @@ Feature flags `EXTRACTION_ENABLED`, `EMAIL_SYNC_ENABLED`, `PAYMENT_MOCK_ENABLED`
 
 ## Jobs
 
-O worker agenda a cada hora `recurrences:{hora}` e `alerts:{hora}` (lembretes calculados no fuso de cada titular, idempotentes por `dedupe_key`) `email-schedule:{hora}` (enfileira `email.sync` para integrações do Gmail com sincronização periódica ligada e vencida) e diariamente `cleanup:{dia}` (exportações expiradas e chaves de idempotência > 24 h). Solicitações de privacidade geram `privacy:{id}`. Jobs com falha seguem backoff (30 s, 60 s, ... até 1 h) e terminam em `FALHA` após `max_attempts`. Consulta útil: `SELECT type, status, attempts, last_error_code FROM jobs WHERE status <> 'CONCLUIDO' ORDER BY run_at;`
+O worker agenda a cada hora `recurrences:{hora}` e `alerts:{hora}` (lembretes calculados no fuso de cada titular, idempotentes por `dedupe_key`) `email-schedule:{hora}` (enfileira `email.sync` para integrações do Gmail e `provider.sync` para provedores de faturas, quando a consulta periódica está ligada e vencida) e diariamente `cleanup:{dia}` (exportações expiradas e chaves de idempotência > 24 h). Solicitações de privacidade geram `privacy:{id}`. Jobs com falha seguem backoff (30 s, 60 s, ... até 1 h) e terminam em `FALHA` após `max_attempts`. Consulta útil: `SELECT type, status, attempts, last_error_code FROM jobs WHERE status <> 'CONCLUIDO' ORDER BY run_at;`
+
+Na partida, API e worker registram `Provedores de faturas: ...` (ou "nenhum contratado").
 
 Várias instâncias de worker são seguras (`SKIP LOCKED` + lease).
 

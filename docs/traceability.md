@@ -56,7 +56,7 @@ Checkpoint da implementação (ERS 18.3). Estados: Pendente, Em desenvolvimento,
 | RF-048 | 1 | Pagamento | Índice único parcial + xmin | CT-15 | Testado | `dotnet test` em 20/12/2026 (xUnit + PostgreSQL 16): passou. |
 | RF-049 | 1 | Pagamento | Seleção e resumo na lista (frontend) | — | Implementado | Sem Pix único nem execução em lote. Sem teste automatizado. |
 | RF-050 | 2 | Pagamento | — | — | Futuro | Mock de pagamento não implementado (PAYMENT_MOCK_ENABLED sem efeito). |
-| RF-051 | 3 | Integrações | — | — | Futuro |  |
+| RF-051 | 3 | Integrações | IInvoiceProvider · /integrations/providers · ProviderSyncProcessor (`provider.sync`) · SimulatedDdaProvider · provider-card.tsx | ProviderIntegrationTests · SimulatedProviderTests · provider-card.test.tsx · provider-integration.spec.ts | Em desenvolvimento | Base pronta (ADR-0012): capacidades declaradas, consentimento obrigatório, credencial cifrada, uma importação em revisão por fatura em aberto, deduplicação, falha/revogação/desconexão, LGPD. Verificado com o **DDA simulado** (boletos fictícios, só Development): `dotnet test` em 26/12/2026 (xUnit + PostgreSQL 16) passou; E2E `provider-integration.spec.ts` (desktop e mobile) passou. **Nenhum parceiro real contratado**; sem parceiro, a tela mostra "Indisponível". |
 | RF-052 | 4 | Pagamento | — | — | Futuro | Depende de parceiro homologado. |
 | RF-053 | 4 | Pagamento | Não implementado | CT-24 | Futuro | Depende de parceiro homologado. |
 | RF-054 | 4 | Pagamento | — | CT-24 | Futuro |  |

@@ -2,7 +2,7 @@
 
 Aplicação web para centralizar contas domésticas (água, energia, aluguel, internet, condomínio etc.): cadastro manual e importação de documentos, recorrências, dashboard mensal, calendário de vencimentos, lembretes, exportação CSV e **registro manual de pagamento informado**.
 
-> **O MVP não movimenta dinheiro.** Pagamentos são feitos fora da aplicação (banco do titular) e registrados como “Pagamento informado”, nunca como “Confirmado pelo banco”. Da fase 2 já existem a leitura automática de PDFs (sugere vencimento, valor e código na revisão) e a importação de faturas anexadas no Gmail, de remetentes que o titular cadastra. Nos dois casos nada é confirmado sem o titular. DDA, Open Finance e iniciação de pagamento são fases futuras e aparecem como indisponíveis na interface.
+> **O MVP não movimenta dinheiro.** Pagamentos são feitos fora da aplicação (banco do titular) e registrados como “Pagamento informado”, nunca como “Confirmado pelo banco”. Da fase 2 já existem a leitura automática de PDFs (sugere vencimento, valor e código na revisão) e a importação de faturas anexadas no Gmail, de remetentes que o titular cadastra. Nos dois casos nada é confirmado sem o titular. Da fase 3 existe a base para consultar boletos registrados (DDA) e faturas de fornecedores, testada só com um DDA simulado: nenhum banco ou fornecedor está contratado, então fora do desenvolvimento ela aparece como indisponível. Iniciação de pagamento (fase 4) continua fora.
 >
 > “CentralPay” é um nome provisório. Requisitos: [`ERS_CentralPay_v1.0.md`](ERS_CentralPay_v1.0.md).
 
@@ -10,11 +10,12 @@ Aplicação web para centralizar contas domésticas (água, energia, aluguel, in
 
 | Parte | Situação |
 |---|---|
-| Frontend (Next.js) | Implementado. **Verificado** em 20/12/2026: `lint`, `typecheck`, 36 testes unitários (Vitest) e `next build` passando. |
+| Frontend (Next.js) | Implementado. **Verificado** em 26/12/2026: `lint`, `typecheck`, 43 testes unitários (Vitest) e `next build` passando. |
 | Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Verificado** em 20/12/2026: `dotnet restore` e `dotnet build -c Release` (avisos como erro) passando; `packages.lock.json` commitados. |
-| Testes do backend | **Executados** em 20/12/2026 contra PostgreSQL 16: 96/96 unitários e 54/54 de integração passando. |
-| Migrations EF Core | `InitialCreate` e `Phase2Integrations` (aditiva) geradas e commitadas em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
-| E2E (Playwright) | **Executado** em 20/12/2026 (desktop e Pixel 7) contra API + worker + PostgreSQL 16 locais: 10 passando (2 ignorados de propósito). Cobre o fluxo do MVP, rotas privadas, a leitura automática de um PDF fictício, o Gmail com caixa simulada (conectar → remetente → sincronizar → revisar → desconectar) e CT-26: sem rolagem horizontal de 360 a 1440 px e sem violações graves do axe (WCAG A/AA). |
+| Testes do backend | **Executados** em 26/12/2026 contra PostgreSQL 16: 97/97 unitários e 82/82 de integração passando. |
+| Migrations EF Core | `InitialCreate` e as aditivas das fases 2 e 3 (até `Phase3InvoiceProviders`) geradas e commitadas em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
+| E2E (Playwright) | **Executado** em 26/12/2026 (desktop e Pixel 7) contra API + worker + PostgreSQL 16 locais: 12 passando. Cobre o fluxo do MVP, rotas privadas, a leitura automática de um PDF fictício, o Gmail com caixa simulada (conectar → remetente → sincronizar → revisar → desconectar), o DDA simulado (consentir → consultar → revisar → confirmar → desconectar) e CT-26: sem rolagem horizontal de 360 a 1440 px e sem violações graves do axe (WCAG A/AA). |
+| DDA e APIs de fornecedores (fase 3) | Base implementada: porta `IInvoiceProvider` com capacidades declaradas, consentimento, consulta só de leitura para a fila de revisão, deduplicação, reconexão e desconexão. **Verificada** em 26/12/2026 com o DDA simulado: 7 testes de integração, 12 de provedor/guarda, 4 de componente e E2E (desktop e celular). **Nenhum parceiro real contratado:** sem ele, a tela mostra "Indisponível". |
 | Docker Compose / CI | Escritos, não executados aqui (sem daemon Docker no ambiente de geração). |
 | Leitura automática de faturas (fase 2, etapa 2) | Implementada para PDFs com texto: job `import.extract`, sugestões na revisão com origem e confiança, botão “Ler o documento de novo”. **Verificado** com testes unitários, de integração e um upload real no navegador. OCR de imagens/PDFs escaneados está desligado por padrão e não foi testado (ver abaixo). |
 | Importação pelo Gmail (fase 2) | Implementada: OAuth com PKCE e escopo de leitura de mensagens, remetentes autorizados ligados a fornecedor, sincronização manual e periódica opt-in, uma importação por anexo, desconexão com revogação. **Verificada** com a caixa simulada (testes de integração, de componente e E2E). **A conexão com uma conta Google real não foi executada** aqui: exige um projeto no Google Cloud (ver abaixo). |
@@ -176,10 +177,27 @@ Em **Integrações**, o titular conecta o Gmail, cadastra os remetentes das fatu
 
 Em modo *Testing*, o Google expira a autorização depois de 7 dias; aí a tela pede "Reconectar Gmail". Para abrir a instalação a outras pessoas, o app precisa passar pela verificação do Google: o escopo é restrito e exige avaliação de segurança, porque os anexos ficam guardados no servidor.
 
+## DDA e APIs de fornecedores (fase 3)
+
+Em **Integrações**, cada provedor de faturas desta instalação aparece com o que traz (boletos registrados no CPF, faturas de consumo, linha digitável, PDF), a cobertura e o texto de consentimento. Depois de marcar o consentimento e conectar, as faturas **em aberto** viram importações em **Importações**, já com valor, vencimento, competência e código. Pagas e canceladas ficam de fora, e nada vira conta sem revisão. O CentralPay só consulta: não paga nem altera cobranças. Decisões e limites em [ADR-0012](docs/decisions/0012-provedores-de-faturas.md).
+
+**Sem parceiro (o padrão):** nenhum provedor é registrado e o cartão continua "Indisponível · Fase 3". DDA exige um banco ou instituição de Open Finance contratado. Não há API aberta para pessoa física, e DDA não cobre água, energia e gás (para essas, use o Gmail ou o envio de arquivo).
+
+**Desenvolvimento:** `appsettings.Development.json` da API e do worker liga `Providers:EnableSimulated`, um **DDA simulado** com boletos fictícios do banco 999: por mês, um condomínio (com PDF), uma escola (só dados), um pago e um cancelado. Em qualquer outro ambiente, a inicialização recusa. Não pague esses boletos.
+
+| `Providers:` | Padrão | Observação |
+|---|---|---|
+| `EnableSimulated` | `false` (`true` em Development) | Só aceito em Development. |
+| `InitialDays` | 60 | Período da primeira consulta (por vencimento); o titular muda na tela. |
+| `SyncIntervalHours` | 24 | Consulta periódica, quando o titular liga. |
+| `MaxBillsPerSync` | 200 | Teto de faturas por consulta. |
+
+Para ligar um parceiro real, implemente `IInvoiceProvider` na Infrastructure e registre a classe. Telas, fila, testes do fluxo e LGPD já funcionam com ele. Antes, porém, são necessários contrato, homologação e revisão jurídica do consentimento (ADR-0012).
+
 ## Segurança e privacidade (resumo)
 
-Isolamento por titular em três camadas (consulta explícita, filtro global do EF e FKs compostas `(id, owner_user_id)` no banco); sessão por cookie HttpOnly com ticket no servidor (logout invalida); CSRF por token em cabeçalho; rate limit de login/recuperação; códigos de pagamento criptografados (Data Protection, chaves fora do banco), mascarados e revelados só por ação consciente com auditoria; uploads com validação de assinatura, tamanho e armazenamento privado; CSV com neutralização de fórmulas; logs sem dados sensíveis; token do Gmail cifrado em propósito próprio, revogado ao desconectar ou excluir a conta e fora da exportação. Detalhes em [`docs/security.md`](docs/security.md).
+Isolamento por titular em três camadas (consulta explícita, filtro global do EF e FKs compostas `(id, owner_user_id)` no banco); sessão por cookie HttpOnly com ticket no servidor (logout invalida); CSRF por token em cabeçalho; rate limit de login/recuperação; códigos de pagamento criptografados (Data Protection, chaves fora do banco), mascarados e revelados só por ação consciente com auditoria; uploads com validação de assinatura, tamanho e armazenamento privado; CSV com neutralização de fórmulas; logs sem dados sensíveis; token do Gmail e credenciais de provedores de faturas cifrados em propósito próprio, revogados ao desconectar ou excluir a conta e fora da exportação. Detalhes em [`docs/security.md`](docs/security.md).
 
 ## Fora do escopo do MVP
 
-Pagamento real, carteira, custódia, captura de senhas bancárias, scraping de portais, outros provedores de e-mail além do Gmail, DDA/Open Finance (fases 3–4), compartilhamento de residência e pagamentos parciais.
+Pagamento real, carteira, custódia, captura de senhas bancárias, scraping de portais, outros provedores de e-mail além do Gmail, consulta real a bancos/Open Finance (sem parceiro contratado), iniciação de pagamento (fase 4), compartilhamento de residência e pagamentos parciais.

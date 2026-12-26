@@ -77,6 +77,11 @@ Listas: `{ items, page, pageSize, totalItems, totalPages }`; `pageSize` padrão 
 | POST, PATCH, DELETE | /integrations/{id}/rules · /integrations/{id}/rules/{ruleId} | `{senderPattern, supplierId, subjectTerms?, active?}`; duplicata → 409 `REGRA_DUPLICADA` |
 | POST | /integrations/{id}/sync | 202; enfileira `email.sync`. `?full=true` busca de novo o período inicial inteiro (sem duplicar). 409 `INTEGRACAO_INATIVA` / `SEM_REGRAS` |
 | POST | /integrations/{id}/disconnect | `{discardPendingImports}`; revoga no Google, apaga o token, cancela sincronizações pendentes |
+| GET | /integrations/providers | Provedores de faturas desta instalação (fase 3): `key`, `name`, `kind` (DDA/FORNECEDOR), `capabilities`, `coverage`, `consentText`, `isSimulated` e a `connection` do titular (status, conta mascarada, última consulta e contagens). Lista vazia quando nenhum parceiro está contratado. Nunca traz a credencial |
+| POST | /integrations/providers/{key}/connect | `{consent: true}` obrigatório (senão 400 com erro em `consent`); conecta e enfileira a primeira consulta. Chave desconhecida → 404 |
+| PATCH | /integrations/providers/{key} | `{syncEnabled?, initialDays? (1–365)}` |
+| POST | /integrations/providers/{key}/sync | 202; enfileira `provider.sync`. `?full=true` busca de novo o período inteiro (sem duplicar). 409 `INTEGRACAO_INATIVA` |
+| POST | /integrations/providers/{key}/disconnect | `{discardPendingImports}`; revoga no provedor, apaga a credencial, cancela consultas pendentes |
 | GET | /dashboard?month&residenceId&categoryId&supplierId | Totais RN-09, vencidas, próximos 7 dias, categorias, 6 meses, previsões |
 | GET | /calendar?month&residenceId | Vencimentos por dia |
 | GET | /notifications?unreadOnly · POST /notifications/{id}/read · POST /notifications/read-all | |

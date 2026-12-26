@@ -31,6 +31,15 @@ export default function PrivacyPolicyPage() {
         apagamos o token. O uso das informações recebidas das APIs do Google segue a Política de Dados do Usuário dos Serviços de API do Google,
         incluindo os requisitos de uso limitado.
       </p>
+      <h2 className="mt-4 font-semibold">DDA e APIs de fornecedores (opcional)</h2>
+      <p>
+        Quando houver um banco ou fornecedor contratado, você pode conectá-lo em Integrações, depois de ler o que ele traz e marcar o consentimento. A
+        consulta é somente leitura: a CentralPay não paga, agenda nem altera cobranças. De cada fatura em aberto guardamos o nome do beneficiário,
+        valor, vencimento, competência, número do documento, o código de pagamento (criptografado) e o PDF quando o provedor o envia, além do
+        identificador da fatura no provedor (para não importar duas vezes). Tudo passa pela sua revisão. A credencial do provedor fica criptografada
+        e nunca aparece em telas, exportações ou logs. Ao desconectar ou excluir a conta, pedimos ao provedor a revogação do acesso e apagamos a
+        credencial. Nenhum provedor real está contratado nesta versão.
+      </p>
       <h2 className="mt-4 font-semibold">Pagamentos</h2>
       <p>A CentralPay não realiza pagamentos nem custodia recursos. Registros de pagamento são declarações suas (&ldquo;Pagamento informado&rdquo;), não confirmações bancárias.</p>
     </article>
