@@ -382,8 +382,8 @@ export interface Integration {
 
 // ---------- Provedores de faturas (fase 3) ----------
 
-export type ProviderKind = "DDA" | "FORNECEDOR";
-export type ProviderCapability = "BOLETOS_REGISTRADOS" | "FATURAS_DE_CONSUMO" | "CODIGO_DE_PAGAMENTO" | "DOCUMENTO_PDF" | "SITUACAO_DE_PAGAMENTO";
+export type ProviderKind = "DDA" | "FORNECEDOR" | "OPEN_FINANCE";
+export type ProviderCapability = "BOLETOS_REGISTRADOS" | "FATURAS_DE_CONSUMO" | "CODIGO_DE_PAGAMENTO" | "DOCUMENTO_PDF" | "SITUACAO_DE_PAGAMENTO" | "FATURAS_DE_CARTAO" | "PAGAMENTOS_REALIZADOS";
 
 export interface ProviderConnection {
   id: string;
@@ -414,6 +414,8 @@ export interface InvoiceProvider {
   coverage: string;
   consentText: string;
   isSimulated: boolean;
+  /** Desconectar revoga no próprio provedor. Falso no acesso pessoal do Pluggy: o titular revoga no Passport. */
+  revokesRemotely: boolean;
   syncIntervalHours: number;
   connection: ProviderConnection | null;
 }

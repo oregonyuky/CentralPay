@@ -443,5 +443,5 @@ function DocumentPreview({ documentId, mimeType, name }: { documentId: string; m
 
 /** Importações que vieram de um provedor de faturas (DDA ou API de fornecedor), e não de um arquivo. */
 function isProviderSource(source: string) {
-  return source === "DDA" || source === "API_FORNECEDOR";
+  return source === "DDA" || source === "API_FORNECEDOR" || source === "OPEN_FINANCE";
 }

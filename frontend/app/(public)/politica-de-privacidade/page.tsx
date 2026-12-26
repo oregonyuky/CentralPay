@@ -38,7 +38,16 @@ export default function PrivacyPolicyPage() {
         valor, vencimento, competência, número do documento, o código de pagamento (criptografado) e o PDF quando o provedor o envia, além do
         identificador da fatura no provedor (para não importar duas vezes). Tudo passa pela sua revisão. A credencial do provedor fica criptografada
         e nunca aparece em telas, exportações ou logs. Ao desconectar ou excluir a conta, pedimos ao provedor a revogação do acesso e apagamos a
-        credencial. Nenhum provedor real está contratado nesta versão.
+        credencial. Nenhum banco ou fornecedor está contratado nesta versão.
+      </p>
+      <h2 className="mt-4 font-semibold">Open Finance pelo Pluggy (opcional, uso pessoal)</h2>
+      <p>
+        Só funciona se quem administra a instalação configurar o próprio acesso pessoal do Pluggy Passport, e só para a conta dessa pessoa. Seus
+        dados bancários passam pela Pluggy, que os recebe dos bancos pelo Open Finance com a autorização que você dá no app do banco. A CentralPay
+        lê as faturas dos cartões (beneficiário, valor, vencimento) e os boletos pagos no extrato, só para sugerir contas para revisão e avisar
+        quando uma conta em aberto parece paga. Não guardamos o extrato: de cada fatura fica o que vai para a revisão, e de um pagamento encontrado
+        fica só o aviso. As chaves ficam no servidor, fora do banco de dados, e nunca aparecem em telas, exportações ou logs. Para encerrar o acesso
+        na Pluggy, revogue no Pluggy Passport ou no app do banco.
       </p>
       <h2 className="mt-4 font-semibold">Pagamentos</h2>
       <p>A CentralPay não realiza pagamentos nem custodia recursos. Registros de pagamento são declarações suas (&ldquo;Pagamento informado&rdquo;), não confirmações bancárias.</p>

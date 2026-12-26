@@ -139,6 +139,7 @@ export const sourceLabels: Record<string, string> = {
   GMAIL: "Gmail",
   DDA: "DDA",
   API_FORNECEDOR: "API do fornecedor",
+  OPEN_FINANCE: "Open Finance",
 };
 
 /** Motivo de uma importação descartada ou com falha. */

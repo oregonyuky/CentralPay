@@ -41,10 +41,15 @@ export const capabilityLabels: Record<ProviderCapability, string> = {
   CODIGO_DE_PAGAMENTO: "Linha digitável",
   DOCUMENTO_PDF: "PDF da fatura, quando houver",
   SITUACAO_DE_PAGAMENTO: "Ignora o que já foi pago ou cancelado",
+  FATURAS_DE_CARTAO: "Faturas dos cartões de crédito",
+  PAGAMENTOS_REALIZADOS: "Avisa quando uma conta em aberto aparece paga no extrato",
 };
 
 const syncErrors: Record<string, string> = {
   AUTORIZACAO_REVOGADA: "O acesso foi revogado ou expirou no provedor.",
+  CREDENCIAL_INVALIDA:
+    "O provedor recusou as chaves configuradas no servidor (no Pluggy, o secret vale 180 dias). Gere novas chaves, atualize o .env, reinicie e conecte de novo.",
+  PLUGGY_NAO_CONFIGURADO: "O acesso do Pluggy não está completo no servidor. Confira o .env (README, seção Open Finance).",
   PROVEDOR_INDISPONIVEL:
     "O provedor não respondeu na última tentativa; o sistema tenta de novo sozinho.",
 };
@@ -149,7 +154,7 @@ function ProviderCard({
   const status = statusText[c?.status ?? "NAO_CONECTADA"];
   const connected = c?.status === "ATIVA";
   const base = `/integrations/providers/${encodeURIComponent(p.key)}`;
-  const kindLabel = p.kind === "DDA" ? "DDA" : "API do fornecedor";
+  const kindLabel = p.kind === "DDA" ? "DDA" : p.kind === "OPEN_FINANCE" ? "Open Finance" : "API do fornecedor";
 
   function refresh(data: InvoiceProvider) {
     qc.setQueryData<InvoiceProvider[]>(keys.providers, (list) =>
@@ -200,7 +205,7 @@ function ProviderCard({
     onSuccess: (data) => {
       refresh(data);
       setDisconnectOpen(false);
-      toast(`${p.name} desconectado e acesso revogado.`);
+      toast(p.revokesRemotely ? `${p.name} desconectado e acesso revogado.` : `${p.name} desconectado. Revogue também no Pluggy Passport, se quiser encerrar o acesso lá.`);
     },
   });
 
@@ -449,16 +454,24 @@ function ProviderCard({
               onClick={() => disconnect.mutate()}
               loading={disconnect.isPending}
             >
-              Desconectar e revogar
+              {p.revokesRemotely ? "Desconectar e revogar" : "Desconectar"}
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-3 text-sm">
-          <p>
-            O CentralPay pede ao provedor para revogar o acesso e apaga a
-            credencial guardada. Nenhuma fatura nova será consultada.
-          </p>
+          {p.revokesRemotely ? (
+            <p>
+              O CentralPay pede ao provedor para revogar o acesso e apaga a
+              credencial guardada. Nenhuma fatura nova será consultada.
+            </p>
+          ) : (
+            <p>
+              O CentralPay para de consultar e apaga a referência guardada. O
+              acesso continua ativo no provedor: para encerrá-lo, revogue em
+              Pluggy Passport → Acesso via API (ou no app do seu banco).
+            </p>
+          )}
           <p>As contas que você já confirmou continuam.</p>
           <label className="flex items-start gap-2">
             <input

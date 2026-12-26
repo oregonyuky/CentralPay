@@ -13,6 +13,7 @@ const provider: InvoiceProvider = {
   coverage: "Boletos registrados no seu CPF. Não inclui contas de consumo.",
   consentText: "Autorizo a consulta dos boletos registrados no meu CPF.",
   isSimulated: true,
+  revokesRemotely: true,
   syncIntervalHours: 24,
   connection: null,
 };
@@ -52,6 +53,15 @@ function renderWith(list: InvoiceProvider[]) {
 
 describe("ProvidersSection", () => {
   afterEach(() => vi.restoreAllMocks());
+  beforeAll(() => {
+    // O jsdom não implementa <dialog>: o modal só precisa abrir.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
 
   it("continua indisponível quando não há parceiro contratado", async () => {
     renderWith([]);
@@ -92,5 +102,27 @@ describe("ProvidersSection", () => {
     expect(await screen.findByText("Reconecte para continuar recebendo faturas")).toBeInTheDocument();
     expect(screen.getByText(/revogado ou expirou no provedor/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reconectar DDA simulado" })).toBeDisabled();
+  });
+
+  it("Open Finance do Pluggy: não promete revogar no provedor ao desconectar", async () => {
+    renderWith([
+      {
+        ...provider,
+        key: "pluggy",
+        name: "Open Finance (Pluggy)",
+        kind: "OPEN_FINANCE",
+        capabilities: ["FATURAS_DE_CARTAO", "PAGAMENTOS_REALIZADOS"],
+        isSimulated: false,
+        revokesRemotely: false,
+        connection: active,
+      },
+    ]);
+    expect(await screen.findByText(/Open Finance · faturas em aberto/)).toBeInTheDocument();
+    expect(screen.getByText("Faturas dos cartões de crédito")).toBeInTheDocument();
+    expect(screen.getByText(/Avisa quando uma conta em aberto aparece paga/)).toBeInTheDocument();
+    expect(screen.queryByText("Provedor simulado")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Desconectar" }));
+    expect(await screen.findByText(/revogue em Pluggy Passport/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desconectar e revogar" })).not.toBeInTheDocument();
   });
 });

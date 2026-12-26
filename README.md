@@ -10,12 +10,12 @@ Aplicação web para centralizar contas domésticas (água, energia, aluguel, in
 
 | Parte | Situação |
 |---|---|
-| Frontend (Next.js) | Implementado. **Verificado** em 26/12/2026: `lint`, `typecheck`, 43 testes unitários (Vitest) e `next build` passando. |
+| Frontend (Next.js) | Implementado. **Verificado** em 26/12/2026: `lint`, `typecheck`, 44 testes unitários (Vitest) e `next build` passando. |
 | Backend (C#/.NET 10) | Implementado (domínio, casos de uso, API, worker, testes). **Verificado** em 20/12/2026: `dotnet restore` e `dotnet build -c Release` (avisos como erro) passando; `packages.lock.json` commitados. |
-| Testes do backend | **Executados** em 26/12/2026 contra PostgreSQL 16: 97/97 unitários e 82/82 de integração passando. |
+| Testes do backend | **Executados** em 26/12/2026 contra PostgreSQL 16: 104/104 unitários e 98/98 de integração passando. |
 | Migrations EF Core | `InitialCreate` e as aditivas das fases 2 e 3 (até `Phase3InvoiceProviders`) geradas e commitadas em `backend/src/CentralPay.Infrastructure/Persistence/Migrations`. |
 | E2E (Playwright) | **Executado** em 26/12/2026 (desktop e Pixel 7) contra API + worker + PostgreSQL 16 locais: 12 passando. Cobre o fluxo do MVP, rotas privadas, a leitura automática de um PDF fictício, o Gmail com caixa simulada (conectar → remetente → sincronizar → revisar → desconectar), o DDA simulado (consentir → consultar → revisar → confirmar → desconectar) e CT-26: sem rolagem horizontal de 360 a 1440 px e sem violações graves do axe (WCAG A/AA). |
-| DDA e APIs de fornecedores (fase 3) | Base implementada: porta `IInvoiceProvider` com capacidades declaradas, consentimento, consulta só de leitura para a fila de revisão, deduplicação, reconexão e desconexão. **Verificada** em 26/12/2026 com o DDA simulado: 7 testes de integração, 12 de provedor/guarda, 4 de componente e E2E (desktop e celular). **Nenhum parceiro real contratado:** sem ele, a tela mostra "Indisponível". |
+| DDA e APIs de fornecedores (fase 3) | Open Finance pelo acesso pessoal gratuito do Pluggy (faturas de cartão e aviso de conta paga) implementado e testado com respostas gravadas; **chamada real ao Pluggy não executada aqui** (sem credenciais). Base implementada: porta `IInvoiceProvider` com capacidades declaradas, consentimento, consulta só de leitura para a fila de revisão, deduplicação, reconexão e desconexão. **Verificada** em 26/12/2026 com o DDA simulado: 7 testes de integração, 12 de provedor/guarda, 4 de componente e E2E (desktop e celular). **Nenhum parceiro real contratado:** sem ele, a tela mostra "Indisponível". |
 | Docker Compose / CI | Escritos, não executados aqui (sem daemon Docker no ambiente de geração). |
 | Leitura automática de faturas (fase 2, etapa 2) | Implementada para PDFs com texto: job `import.extract`, sugestões na revisão com origem e confiança, botão “Ler o documento de novo”. **Verificado** com testes unitários, de integração e um upload real no navegador. OCR de imagens/PDFs escaneados está desligado por padrão e não foi testado (ver abaixo). |
 | Importação pelo Gmail (fase 2) | Implementada: OAuth com PKCE e escopo de leitura de mensagens, remetentes autorizados ligados a fornecedor, sincronização manual e periódica opt-in, uma importação por anexo, desconexão com revogação. **Verificada** com a caixa simulada (testes de integração, de componente e E2E). **A conexão com uma conta Google real não foi executada** aqui: exige um projeto no Google Cloud (ver abaixo). |
@@ -191,6 +191,25 @@ Em **Integrações**, cada provedor de faturas desta instalação aparece com o 
 | `InitialDays` | 60 | Período da primeira consulta (por vencimento); o titular muda na tela. |
 | `SyncIntervalHours` | 24 | Consulta periódica, quando o titular liga. |
 | `MaxBillsPerSync` | 200 | Teto de faturas por consulta. |
+
+### Open Finance pelo Pluggy (gratuito, só os seus dados)
+
+O acesso pessoal do [Pluggy Passport](https://meu.pluggy.ai) é **gratuito para ler os seus próprios dados em uso pessoal**. Ele traz as **faturas dos seus cartões** para a revisão e **avisa quando uma conta em aberto aparece paga no extrato** (o CentralPay compara o código do boleto). Não traz DDA, contas de consumo nem PDF. Decisões em [ADR-0013](docs/decisions/0013-open-finance-pluggy-pessoal.md).
+
+1. Em [meu.pluggy.ai](https://meu.pluggy.ai), entre e conecte seus bancos na **Carteira**. A autorização é feita no app do banco, pelo Open Finance.
+2. Em **Acesso via API**, confirme o CPF, crie um time pessoal, selecione as conexões e clique em **Criar acesso**. Copie o **Client ID** e o **Client Secret** (aparece uma vez só e vale 180 dias).
+3. Em **Conexões na API**, espere "Disponível na API" e copie o **itemId** de cada banco.
+4. No `.env` da raiz (nunca no `.env.example`), preencha:
+   ```
+   Pluggy__ClientId=...
+   Pluggy__ClientSecret=...
+   Pluggy__ItemIds=itemId-do-banco-1,itemId-do-banco-2
+   Pluggy__OwnerEmail=o-email-da-sua-conta-no-centralpay
+   ```
+5. Rode `parar.cmd` e depois `iniciar.cmd`. A janela da API mostra `Pluggy: acesso pessoal configurado com N conexão(ões)` (ou quais chaves faltam).
+6. Em **Integrações**, aparece **Open Finance (Pluggy)** só para a conta do `OwnerEmail`. Marque o consentimento e conecte.
+
+Desconectar no CentralPay para as consultas, mas **não** revoga no Pluggy: para isso, use Passport → Acesso via API (ou o app do banco). Quando o secret vencer, a tela pede reconexão: gere outro no Passport, atualize o `.env` e reinicie.
 
 Para ligar um parceiro real, implemente `IInvoiceProvider` na Infrastructure e registre a classe. Telas, fila, testes do fluxo e LGPD já funcionam com ele. Antes, porém, são necessários contrato, homologação e revisão jurídica do consentimento (ADR-0012).
 
