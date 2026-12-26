@@ -40,6 +40,9 @@ public enum FieldSource
     TEXTO,
     CODIGO,
     OCR,
+
+    /// <summary>Dado estruturado de um provedor de faturas (fase 3), não lido de documento.</summary>
+    PROVEDOR,
 }
 
 /// <summary>ALTA: duas fontes concordam. MEDIA: uma fonte só (RF-032).</summary>

@@ -290,7 +290,7 @@ public sealed class IntegrationService(
     }
 
     private async Task<Integration> LoadAsync(Guid id, CancellationToken ct) =>
-        await db.Integrations.FirstOrDefaultAsync(i => i.Id == id && i.OwnerUserId == user.UserId, ct)
+        await db.Integrations.FirstOrDefaultAsync(i => i.Id == id && i.OwnerUserId == user.UserId && i.Type == IntegrationType.GMAIL, ct)
         ?? throw new NotFoundException("Integração não encontrada.");
 
     private async Task<IntegrationDto> MapAsync(Integration? i, CancellationToken ct)
@@ -382,7 +382,7 @@ public sealed class EmailSyncProcessor(
 
     public async Task<int> ProcessAsync(Guid integrationId, Guid ownerUserId, CancellationToken ct)
     {
-        var integration = await db.Integrations.FirstOrDefaultAsync(i => i.Id == integrationId && i.OwnerUserId == ownerUserId, ct);
+        var integration = await db.Integrations.FirstOrDefaultAsync(i => i.Id == integrationId && i.OwnerUserId == ownerUserId && i.Type == IntegrationType.GMAIL, ct);
         if (integration is null || integration.Status is not IntegrationStatus.ATIVA || integration.RefreshToken is null)
         {
             return 0;
@@ -595,7 +595,7 @@ public sealed class EmailSyncScheduler(IAppDbContext db, IJobQueue jobs, IClock 
         var interval = TimeSpan.FromHours(Math.Max(1, options.Value.SyncIntervalHours));
         var due = now - interval;
         var integrations = await db.Integrations.AsNoTracking()
-            .Where(i => i.Status == IntegrationStatus.ATIVA && i.SyncEnabled && (i.LastSyncAt == null || i.LastSyncAt <= due))
+            .Where(i => i.Type == IntegrationType.GMAIL && i.Status == IntegrationStatus.ATIVA && i.SyncEnabled && (i.LastSyncAt == null || i.LastSyncAt <= due))
             .ToListAsync(ct);
         var slot = now.UtcTicks / interval.Ticks;
         foreach (var i in integrations)

@@ -442,6 +442,12 @@ public sealed class ImportService(
             throw new ConflictException("IMPORTACAO_NAO_REVISAVEL", "Somente importações em revisão podem ser reprocessadas.");
         }
 
+        if (import.DocumentId is null)
+        {
+            // Ex.: fatura de provedor só com dados estruturados: não há o que ler, e o snapshot do provedor ficaria perdido.
+            throw new ConflictException("SEM_DOCUMENTO", "Esta importação não tem arquivo para ler de novo.");
+        }
+
         import.RecordExtraction(ExtractionSnapshot.Pending().Serialize());
         await db.SaveChangesAsync(ct);
         await EnqueueExtractionAsync(import, ct);

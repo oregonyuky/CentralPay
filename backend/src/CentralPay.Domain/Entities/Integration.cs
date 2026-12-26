@@ -16,6 +16,9 @@ public enum RuleMatch
 public enum IntegrationType
 {
     GMAIL,
+
+    /// <summary>Provedor de faturas (fase 3, RF-051): DDA por parceiro ou API oficial de fornecedor. Ver <see cref="Integration.ProviderKey"/>.</summary>
+    PROVEDOR,
 }
 
 public enum IntegrationStatus
@@ -43,12 +46,40 @@ public sealed class Integration : OwnedEntity
 
     public Integration(Guid ownerUserId, IntegrationType type) : base(ownerUserId)
     {
+        if (type is IntegrationType.PROVEDOR)
+        {
+            throw new ArgumentException("Use Integration.ForProvider para provedores de faturas.", nameof(type));
+        }
+
         Type = type;
         Status = IntegrationStatus.PENDENTE;
         InitialDays = 90;
     }
 
+    /// <summary>Conexão com um provedor de faturas (fase 3). O consentimento é registrado em <see cref="Activate"/>.</summary>
+    public static Integration ForProvider(Guid ownerUserId, string providerKey, int initialDays)
+    {
+        var key = providerKey?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (key.Length is 0 or > 60 || !key.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+        {
+            throw new ArgumentException("Chave de provedor inválida.", nameof(providerKey));
+        }
+
+        return new Integration(ownerUserId, key, Math.Clamp(initialDays, 1, 365));
+    }
+
+    private Integration(Guid ownerUserId, string providerKey, int initialDays) : base(ownerUserId)
+    {
+        Type = IntegrationType.PROVEDOR;
+        ProviderKey = providerKey;
+        Status = IntegrationStatus.PENDENTE;
+        InitialDays = initialDays;
+    }
+
     public IntegrationType Type { get; private set; }
+
+    /// <summary>Qual provedor de faturas (ex.: "simulado-dda"). Nulo no Gmail.</summary>
+    public string? ProviderKey { get; private set; }
 
     public IntegrationStatus Status { get; private set; }
 

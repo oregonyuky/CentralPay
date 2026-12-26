@@ -42,6 +42,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Caixa de e-mail falsa (CT-22): nada sai para o Google nos testes.</summary>
     public FakeEmailConnector Gmail { get; } = new();
 
+    /// <summary>DDA simulado compartilhado pelos testes (relógio controlável).</summary>
+    public SimulatedDdaProvider Dda => _dda ??= new SimulatedDdaProvider(Clock);
+
+    private SimulatedDdaProvider? _dda;
+
     public ApiFactory()
     {
         // Variáveis de ambiente são lidas já em WebApplication.CreateBuilder (antes do ConfigureWebHost).
@@ -68,6 +73,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IClock>(Clock);
             services.RemoveAll<FakeEmailConnector>();
             services.AddSingleton(Gmail);
+            services.RemoveAll<SimulatedDdaProvider>();
+            services.RemoveAll<CentralPay.Application.Integrations.IInvoiceProvider>();
+            services.AddSingleton<CentralPay.Application.Integrations.IInvoiceProvider>(_ => Dda);
 
             // Em produção os jobs rodam no worker (SystemDataScope) e as requisições na API (UserDataScope).
             // Aqui os dois convivem no mesmo host: requisição HTTP => titular autenticado; fora dela

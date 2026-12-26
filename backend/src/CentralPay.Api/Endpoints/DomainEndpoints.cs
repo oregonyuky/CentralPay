@@ -184,6 +184,16 @@ public static class DomainEndpoints
             return Results.Redirect(await s.CompleteGmailAsync(state, code, error, ct));
         }).AllowAnonymous();
 
+        // Provedores de faturas (fase 3, RF-051): só consulta, sempre para a fila de revisão.
+        var providers = g.MapGroup("/providers").RequireAuthorization();
+        providers.MapGet(string.Empty, (ProviderService s, CancellationToken ct) => s.ListAsync(ct));
+        providers.MapPost("/{key}/connect", (string key, ProviderConnectRequest r, ProviderService s, CancellationToken ct) => s.ConnectAsync(key, r, ct));
+        providers.MapPatch("/{key}", (string key, ProviderPatchRequest r, ProviderService s, CancellationToken ct) => s.UpdateAsync(key, r, ct));
+        providers.MapPost("/{key}/sync", async (string key, bool? full, ProviderService s, CancellationToken ct) =>
+            TypedResults.Accepted("/api/v1/integrations/providers", await s.SyncNowAsync(key, full == true, ct)));
+        providers.MapPost("/{key}/disconnect", (string key, DisconnectRequest? r, ProviderService s, CancellationToken ct) =>
+            s.DisconnectAsync(key, r ?? new DisconnectRequest(false), ct));
+
         var one = g.MapGroup("/{id:guid}").RequireAuthorization();
         one.MapPatch(string.Empty, (Guid id, IntegrationPatchRequest r, IntegrationService s, CancellationToken ct) => s.UpdateAsync(id, r, ct));
         one.MapPost("/rules", async (Guid id, RuleRequest r, IntegrationService s, CancellationToken ct) =>

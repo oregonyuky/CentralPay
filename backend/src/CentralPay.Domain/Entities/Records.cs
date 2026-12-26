@@ -227,13 +227,40 @@ public sealed class Import : OwnedEntity
 
     public static string ScopeFor(Guid integrationId) => $"gmail:{integrationId:N}";
 
+    /// <summary>Constante gravada em <see cref="ExternalAttachmentId"/> das importações de provedor: um boleto por item.</summary>
+    public const string ProviderItem = "fatura";
+
+    /// <summary>
+    /// Fatura de um provedor (fase 3, RF-051). A identidade (integração, id externo) evita duplicata entre sincronizações;
+    /// <paramref name="issuer"/> é só o nome do beneficiário ou fornecedor, nunca documento de pessoa física.
+    /// </summary>
+    public static Import FromProvider(Guid ownerUserId, Guid integrationId, ImportSource source, string externalId, string issuer, DateTimeOffset? receivedAt)
+    {
+        if (source is not (ImportSource.DDA or ImportSource.API_FORNECEDOR))
+        {
+            throw new ArgumentException("Origem de provedor inválida.", nameof(source));
+        }
+
+        return new Import(ownerUserId, source, ProviderScopeFor(integrationId), null)
+        {
+            IntegrationId = integrationId,
+            ExternalMessageId = externalId,
+            ExternalAttachmentId = ProviderItem,
+            ExternalSender = issuer.Length <= 200 ? issuer : issuer[..200],
+            ExternalReceivedAt = receivedAt,
+        };
+    }
+
+    public static string ProviderScopeFor(Guid integrationId) => $"provider:{integrationId:N}";
+
     /// <summary>Campos extraídos (fase 2). Nulo no MVP.</summary>
     public string? ExtractedFields { get; private set; }
 
     /// <summary>Grava o snapshot da extração automática (fase 2), sem códigos de pagamento em claro.</summary>
     public void RecordExtraction(string snapshotJson) => ExtractedFields = snapshotJson;
 
-    public void MoveToReview(Guid documentId, Guid draftInvoiceId)
+    /// <param name="documentId">Nulo quando a origem traz só dados estruturados (provedor sem PDF).</param>
+    public void MoveToReview(Guid? documentId, Guid draftInvoiceId)
     {
         DocumentId = documentId;
         InvoiceId = draftInvoiceId;

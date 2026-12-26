@@ -104,6 +104,7 @@ public static class Jobs
     public const string ExtractImport = "import.extract";
     public const string SyncEmail = "email.sync";
     public const string ScheduleEmailSync = "email.schedule";
+    public const string SyncProvider = "provider.sync";
 }
 
 public static class EnumParsing

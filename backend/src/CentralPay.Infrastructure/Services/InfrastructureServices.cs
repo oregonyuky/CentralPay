@@ -201,21 +201,31 @@ public sealed class UserDirectory(AppDbContext db) : IUserDirectory
 /// Exclusão definitiva (RF-006): remove arquivos e o usuário; o banco remove os dados privados em cascata
 /// (FK owner_user_id ON DELETE CASCADE). Executado pelo worker em escopo de sistema.
 /// </summary>
-public sealed class AccountEraser(AppDbContext db, IDocumentStorage storage, IEmailConnector email, IJobQueue jobs, ILogger<AccountEraser> logger) : IAccountEraser
+public sealed class AccountEraser(AppDbContext db, IDocumentStorage storage, IEmailConnector email, IEnumerable<IInvoiceProvider> providers, IJobQueue jobs, ILogger<AccountEraser> logger) : IAccountEraser
 {
     public async Task EraseAsync(Guid userId, CancellationToken ct)
     {
         var keys = await db.Documents.IgnoreQueryFilters().Where(d => d.OwnerUserId == userId).Select(d => d.StorageKey).ToListAsync(ct);
         var exportKeys = await db.PrivacyRequests.IgnoreQueryFilters().Where(p => p.OwnerUserId == userId && p.ResultStorageKey != null).Select(p => p.ResultStorageKey!).ToListAsync(ct);
 
-        // Revoga no Google antes de apagar o token (RF-042); falha do Google não impede a exclusão.
+        // Revoga no Google e nos provedores antes de apagar as credenciais (RF-042); falha externa não impede a exclusão.
         var integrations = await db.Integrations.IgnoreQueryFilters().Where(i => i.OwnerUserId == userId).ToListAsync(ct);
         foreach (var integration in integrations)
         {
-            await jobs.CancelPendingAsync(Application.Common.Jobs.SyncEmail, "integrationId", integration.Id.ToString(), ct);
-            if (integration.RefreshToken is { } token)
+            var jobType = integration.Type == IntegrationType.GMAIL ? Application.Common.Jobs.SyncEmail : Application.Common.Jobs.SyncProvider;
+            await jobs.CancelPendingAsync(jobType, "integrationId", integration.Id.ToString(), ct);
+            if (integration.RefreshToken is not { } token)
+            {
+                continue;
+            }
+
+            if (integration.Type == IntegrationType.GMAIL)
             {
                 await email.RevokeAsync(token, ct);
+            }
+            else if (providers.FirstOrDefault(p => p.Info.Key == integration.ProviderKey) is { } provider)
+            {
+                await ProviderCalls.RevokeQuietlyAsync(provider, token, logger, ct);
             }
         }
 

@@ -72,6 +72,18 @@ public static class DependencyInjection
             string.Equals(sp.GetRequiredService<IOptions<Application.Integrations.GmailOptions>>().Value.Mode, "Fake", StringComparison.OrdinalIgnoreCase)
                 ? sp.GetRequiredService<FakeEmailConnector>()
                 : sp.GetRequiredService<GmailConnector>());
+
+        // Provedores de faturas (fase 3): só os contratados e homologados entram aqui. Hoje há apenas o DDA simulado,
+        // ligado por Providers:EnableSimulated e aceito só em Development (os testes registram o seu).
+        services.Configure<Application.Integrations.ProviderOptions>(configuration.GetSection(Application.Integrations.ProviderOptions.Section));
+        if (configuration.GetValue<bool>($"{Application.Integrations.ProviderOptions.Section}:EnableSimulated"))
+        {
+            services.TryAddSingleton(sp => sp.GetRequiredService<IHostEnvironment>().IsDevelopment()
+                ? new SimulatedDdaProvider(sp.GetRequiredService<IClock>())
+                : throw new InvalidOperationException("Providers:EnableSimulated só é permitido em Development."));
+            services.AddSingleton<Application.Integrations.IInvoiceProvider>(sp => sp.GetRequiredService<SimulatedDdaProvider>());
+        }
+
         return services;
     }
 }

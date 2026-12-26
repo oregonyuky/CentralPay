@@ -296,7 +296,10 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
             b.Property(x => x.LastErrorCode).HasMaxLength(64);
             b.Property(x => x.PendingStateHash).HasMaxLength(64);
             b.Property(x => x.PendingVerifier).HasConversion(protectedToken).HasMaxLength(1000);
-            b.HasIndex(x => new { x.OwnerUserId, x.Type }).IsUnique().HasDatabaseName("ux_integrations_owner_type");
+            b.Property(x => x.ProviderKey).HasMaxLength(60);
+
+            // Uma conexão por titular e tipo; para provedores, uma por provedor (NULLS NOT DISTINCT cobre o Gmail).
+            b.HasIndex(x => new { x.OwnerUserId, x.Type, x.ProviderKey }).IsUnique().AreNullsDistinct(false).HasDatabaseName("ux_integrations_owner_type");
             b.HasIndex(x => x.PendingStateHash).IsUnique().HasFilter("pending_state_hash IS NOT NULL");
         });
 

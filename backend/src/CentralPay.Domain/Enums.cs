@@ -82,6 +82,12 @@ public enum ImportSource
 {
     UPLOAD_MANUAL,
     GMAIL,
+
+    /// <summary>Boleto registrado consultado no DDA por parceiro autorizado (fase 3).</summary>
+    DDA,
+
+    /// <summary>Fatura consultada na API oficial do fornecedor (fase 3).</summary>
+    API_FORNECEDOR,
 }
 
 public enum ImportStatus

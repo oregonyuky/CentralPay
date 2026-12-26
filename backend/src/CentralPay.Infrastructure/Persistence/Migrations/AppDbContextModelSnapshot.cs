@@ -457,6 +457,11 @@ namespace CentralPay.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("pending_verifier");
 
+                    b.Property<string>("ProviderKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("provider_key");
+
                     b.Property<string>("RefreshToken")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -505,9 +510,11 @@ namespace CentralPay.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_integrations_pending_state_hash")
                         .HasFilter("pending_state_hash IS NOT NULL");
 
-                    b.HasIndex("OwnerUserId", "Type")
+                    b.HasIndex("OwnerUserId", "Type", "ProviderKey")
                         .IsUnique()
                         .HasDatabaseName("ux_integrations_owner_type");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerUserId", "Type", "ProviderKey"), false);
 
                     b.ToTable("integrations", (string)null);
                 });
