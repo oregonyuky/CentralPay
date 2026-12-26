@@ -271,7 +271,9 @@ public sealed partial class GmailConnector(HttpClient http, IOptions<GmailOption
         if (!string.IsNullOrEmpty(fileName) && part.TryGetProperty("body", out var body) && Str(body, "attachmentId") is { } attachmentId)
         {
             var size = body.TryGetProperty("size", out var s) && s.TryGetInt64(out var n) ? n : 0;
-            into.Add(new EmailAttachment(attachmentId, fileName, Str(part, "mimeType"), size));
+            // O attachmentId do Gmail é temporário (muda a cada leitura); a identidade estável é o partId.
+            var identity = Str(part, "partId") is { Length: > 0 } partId ? $"part:{partId}" : $"name:{fileName}:{size.ToString(CultureInfo.InvariantCulture)}";
+            into.Add(new EmailAttachment(identity.Length <= 200 ? identity : identity[..200], fileName, Str(part, "mimeType"), size, attachmentId));
         }
 
         if (part.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Array)

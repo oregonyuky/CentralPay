@@ -137,7 +137,7 @@ public class GmailConnectorTests
                         mimeType = "multipart/related",
                         filename = "",
                         body = new { size = 0 },
-                        parts = new object[] { new { mimeType = "application/pdf", filename = "fatura.pdf", body = new { attachmentId = "att-1", size = 2048 } } },
+                        parts = new object[] { new { partId = "1.1", mimeType = "application/pdf", filename = "fatura.pdf", body = new { attachmentId = "att-1", size = 2048 } } },
                     },
                 },
             },
@@ -154,7 +154,8 @@ public class GmailConnectorTests
         Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1766232000000), read.ReceivedAt);
         Assert.False(read.SenderAuthenticationFailed);
         var attachment = Assert.Single(read.Attachments);
-        Assert.Equal(("att-1", "fatura.pdf", "application/pdf", 2048L), (attachment.AttachmentId, attachment.FileName, attachment.MimeType, attachment.Size));
+        // Identidade estável = partId; o attachmentId (temporário no Gmail) só serve para baixar.
+        Assert.Equal(("part:1.1", "att-1", "fatura.pdf", "application/pdf", 2048L), (attachment.AttachmentId, attachment.DownloadId, attachment.FileName, attachment.MimeType, attachment.Size));
         Assert.Equal(pdf, await connector.GetAttachmentAsync("a", "m1", "att-1", default));
     }
 

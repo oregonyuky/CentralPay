@@ -511,7 +511,7 @@ public sealed class EmailSyncProcessor(
                 continue;
             }
 
-            var bytes = await connector.GetAttachmentAsync(accessToken, messageId, attachment.AttachmentId, ct);
+            var bytes = await connector.GetAttachmentAsync(accessToken, messageId, attachment.DownloadId, ct);
             ValidatedFile file;
             try
             {

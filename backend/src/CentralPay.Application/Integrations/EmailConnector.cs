@@ -39,7 +39,9 @@ public sealed record EmailTokenGrant(string? RefreshToken, string AccessToken, s
 /// <param name="SenderAuthenticationFailed">O próprio Gmail marcou o remetente como falso (DMARC fail): não importar.</param>
 public sealed record EmailMessage(string Id, string? FromAddress, string? Subject, DateTimeOffset? ReceivedAt, IReadOnlyList<EmailAttachment> Attachments, bool SenderAuthenticationFailed = false);
 
-public sealed record EmailAttachment(string AttachmentId, string FileName, string? MimeType, long Size);
+/// <param name="AttachmentId">Identidade estável do anexo dentro da mensagem (no Gmail, o partId); é o que evita importar duas vezes.</param>
+/// <param name="DownloadId">Token para baixar o conteúdo. No Gmail ele muda a cada leitura e passa de 400 caracteres: nunca é guardado.</param>
+public sealed record EmailAttachment(string AttachmentId, string FileName, string? MimeType, long Size, string DownloadId);
 
 /// <summary>Autorização recusada, revogada ou expirada (invalid_grant). Leva a integração a REQUER_RECONEXAO.</summary>
 public sealed class EmailAuthorizationException(string code, string message) : Exception(message)

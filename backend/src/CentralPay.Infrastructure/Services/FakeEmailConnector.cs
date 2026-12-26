@@ -113,14 +113,16 @@ public sealed partial class FakeEmailConnector : IEmailConnector
             GmailConnector.ParseAddress(m.From),
             m.Subject,
             m.ReceivedAt,
-            m.Attachments.Select(a => new EmailAttachment(a.Id, a.FileName, a.MimeType, a.Content.LongLength)).ToList(),
+            // Como no Gmail: o token de download é longo e muda a cada leitura; a identidade (a.Id) é estável.
+            m.Attachments.Select(a => new EmailAttachment(a.Id, a.FileName, a.MimeType, a.Content.LongLength, $"{a.Id}#{Guid.NewGuid():N}{new string('t', 400)}")).ToList(),
             m.DmarcFail));
     }
 
     public Task<byte[]> GetAttachmentAsync(string accessToken, string messageId, string attachmentId, CancellationToken ct)
     {
         var m = _messages.TryGetValue(messageId, out var found) ? found : throw new EmailProviderException("Mensagem não encontrada.");
-        var a = m.Attachments.FirstOrDefault(x => x.Id == attachmentId) ?? throw new EmailProviderException("Anexo não encontrado.");
+        var id = attachmentId.Split('#')[0];
+        var a = m.Attachments.FirstOrDefault(x => x.Id == id) ?? throw new EmailProviderException("Anexo não encontrado.");
         return Task.FromResult(a.Content);
     }
 
